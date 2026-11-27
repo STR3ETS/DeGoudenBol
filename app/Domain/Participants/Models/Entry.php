@@ -18,6 +18,7 @@ use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Domain\Ranking\Models\Finalist;
 use App\Domain\Ranking\Models\JudgingDraft;
 use App\Domain\Ranking\Models\PublicationItem;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Models\User;
 use App\Support\Models\DomainModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -177,9 +178,25 @@ class Entry extends DomainModel
         return $this->hasMany(Objection::class);
     }
 
+    /**
+     * Het rapport van het hoofdproduct. De naturel heeft een eigen rapport: plainReport().
+     */
     public function confidentialReport(): HasOne
     {
-        return $this->hasOne(ConfidentialReport::class);
+        return $this->hasOne(ConfidentialReport::class)->where('round', SampleRound::Provincial->value);
+    }
+
+    /**
+     * Het rapport van de extra naturel-test, zodra die uitslag definitief is.
+     */
+    public function plainReport(): HasOne
+    {
+        return $this->hasOne(ConfidentialReport::class)->where('round', SampleRound::Plain->value);
+    }
+
+    public function reportFor(SampleRound $round): ?ConfidentialReport
+    {
+        return $round === SampleRound::Plain ? $this->plainReport : $this->confidentialReport;
     }
 
     /**
@@ -187,7 +204,20 @@ class Entry extends DomainModel
      */
     public function judgingDraft(): HasOne
     {
-        return $this->hasOne(JudgingDraft::class);
+        return $this->hasOne(JudgingDraft::class)->where('round', SampleRound::Provincial->value);
+    }
+
+    /**
+     * Het concept van de extra naturel-test.
+     */
+    public function plainDraft(): HasOne
+    {
+        return $this->hasOne(JudgingDraft::class)->where('round', SampleRound::Plain->value);
+    }
+
+    public function draftFor(SampleRound $round): ?JudgingDraft
+    {
+        return $round === SampleRound::Plain ? $this->plainDraft : $this->judgingDraft;
     }
 
     public function finalist(): HasOne
@@ -223,6 +253,14 @@ class Entry extends DomainModel
             'naturel' => 'Oliebol naturel',
             default => 'Oliebol ('.str_replace('_', ' ', $variant).')',
         };
+    }
+
+    /**
+     * Het product van een ronde zoals het op rapport en in de mail staat.
+     */
+    public function productLabelFor(SampleRound $round): string
+    {
+        return $round === SampleRound::Plain ? 'Oliebol naturel' : $this->productLabel();
     }
 
     public function wantsDiscount(): bool

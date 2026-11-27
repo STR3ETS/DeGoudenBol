@@ -4,6 +4,7 @@ namespace App\Domain\Ranking\Models;
 
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Ranking\Enums\ReportStatus;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Models\User;
 use App\Support\Models\DomainModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,12 +17,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * geanonimiseerde panelnotities; de redactie maakt het af en publiceert het binnen de termijn.
  * Staat los van de landelijke ranking, die pas op de publicatiedatum openbaar wordt.
  *
+ * Een bakker met de extra naturel-test heeft er twee: één per ronde ("provincial" voor het hoofdproduct,
+ * "plain" voor de naturel). Het naturel-rapport bewaart zijn uitslag zelf in result_snapshot.
+ *
  * @property ReportStatus $status
+ * @property SampleRound $round
+ * @property array<string, mixed>|null $result_snapshot
  * @property array<string, string>|null $criterion_remarks Korte opmerking per onderdeel, per criteriumcode.
  */
-#[Fillable(['entry_id', 'strengths', 'opportunities', 'criterion_remarks', 'general_impression', 'course_suggestion', 'tested_on', 'due_at', 'status', 'edited_by', 'published_at'])]
+#[Fillable(['entry_id', 'round', 'result_snapshot', 'strengths', 'opportunities', 'criterion_remarks', 'general_impression', 'course_suggestion', 'tested_on', 'due_at', 'status', 'edited_by', 'published_at'])]
 class ConfidentialReport extends DomainModel
 {
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'round' => 'provincial',
+    ];
+
     /**
      * @return array<string, string>
      */
@@ -29,6 +42,8 @@ class ConfidentialReport extends DomainModel
     {
         return [
             'status' => ReportStatus::class,
+            'round' => SampleRound::class,
+            'result_snapshot' => 'array',
             'criterion_remarks' => 'array',
             'tested_on' => 'immutable_date',
             'due_at' => 'immutable_datetime',
@@ -44,6 +59,11 @@ class ConfidentialReport extends DomainModel
     public function editor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'edited_by');
+    }
+
+    public function isPlain(): bool
+    {
+        return $this->round === SampleRound::Plain;
     }
 
     public function isPublished(): bool

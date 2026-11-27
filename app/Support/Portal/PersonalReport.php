@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
  * Leesmodel voor het officiële beoordelingsrapport (naar het aangeleverde rapportsjabloon): de
  * onderdelen met score en maximum, de totaalscore op 100 punten en de toelichting van het panel.
  * De scores komen uit de gekoppelde uitslag, niet uit de ranking; het rapport bestaat dus al vóór
- * de landelijke publicatie.
+ * de landelijke publicatie. Een bakker met de extra naturel-test heeft twee rapporten.
  */
 final readonly class PersonalReport
 {
@@ -35,49 +35,54 @@ final readonly class PersonalReport
 
     /**
      * @param  bool  $preview  Ook een rapport dat nog niet is vrijgegeven; alleen voor de redactie in de backoffice.
+     * @param  SampleRound  $round  Het hoofdproduct of de extra naturel-test.
      */
-    public static function for(Entry $entry, bool $preview = false): ?self
+    public static function for(Entry $entry, bool $preview = false, SampleRound $round = SampleRound::Provincial): ?self
     {
-        $entry->loadMissing(['company.primaryLocation', 'edition', 'province', 'confidentialReport', 'publicationItems']);
-        $report = $entry->confidentialReport;
+        $entry->loadMissing(['company.primaryLocation', 'edition', 'province', 'confidentialReport', 'plainReport', 'publicationItems']);
+        $report = $entry->reportFor($round);
 
         if ($report === null || (! $preview && ! $report->isPublished())) {
             return null;
         }
 
-        /** @var PublicationItem|null $item */
-        $item = $entry->publicationItems
-            ->filter(fn (PublicationItem $item) => $item->round === SampleRound::Provincial)
-            ->sortByDesc('id')
-            ->first();
+        return self::build($entry, $report);
+    }
 
-        $snapshot = $item?->result_snapshot ?? [];
-        $averages = $snapshot['criterion_averages'] ?? [];
+    /**
+     * Het rapport bij één rapportrecord; de backoffice werkt met een lijst van rapporten.
+     */
+    public static function forReport(ConfidentialReport $report): ?self
+    {
+        $entry = $report->entry;
 
-        $model = ScoringModel::query()
-            ->where('edition_id', $entry->edition_id)
-            ->when(isset($snapshot['scoring_model_version']), fn ($query) => $query->where('version', $snapshot['scoring_model_version']), fn ($query) => $query->where('is_active', true))
-            ->with('criteria')
-            ->first();
+        if ($entry === null) {
+            return null;
+        }
 
-        return new self(
-            entry: $entry,
-            report: $report,
-            criteria: self::criteria($model?->criteria ?? collect(), $averages, $report->criterion_remarks ?? []),
-            totalPoints: isset($snapshot['total_raw']) ? round((float) $snapshot['total_raw'], 1) : null,
-            grade: isset($snapshot['total']) ? (float) $snapshot['total'] : null,
-            cardCount: isset($snapshot['card_count']) ? (int) $snapshot['card_count'] : null,
-        );
+        $entry->loadMissing(['company.primaryLocation', 'edition', 'province', 'publicationItems']);
+
+        return self::build($entry, $report);
+    }
+
+    /**
+     * De vrijgegeven rapporten van een bakker, het hoofdproduct eerst.
+     *
+     * @return list<self>
+     */
+    public static function publishedFor(Entry $entry): array
+    {
+        return array_values(array_filter([self::for($entry), self::for($entry, round: SampleRound::Plain)]));
     }
 
     /**
      * Het rapport zoals het wordt als het concept van het scherm Keuring nu definitief zou worden.
      * Bestaat alleen als alle cijfers zijn ingevuld; er wordt niets opgeslagen.
      */
-    public static function concept(Entry $entry): ?self
+    public static function concept(Entry $entry, SampleRound $round = SampleRound::Provincial): ?self
     {
-        $entry->loadMissing(['company.primaryLocation', 'edition', 'province', 'judgingDraft']);
-        $draft = $entry->judgingDraft;
+        $entry->loadMissing(['company.primaryLocation', 'edition', 'province', 'judgingDraft', 'plainDraft']);
+        $draft = $entry->draftFor($round);
 
         $model = ScoringModel::query()->where('edition_id', $entry->edition_id)->where('is_active', true)->with('criteria')->first();
         $criteria = ($model?->criteria ?? collect())->map(fn ($criterion): array => ['code' => $criterion->code, 'max' => (int) $criterion->max_points])->values()->all();
@@ -88,6 +93,7 @@ final readonly class PersonalReport
         }
 
         $report = new ConfidentialReport([
+            'round' => $round,
             'strengths' => $draft->notes('strengths'),
             'opportunities' => $draft->notes('opportunities'),
             'criterion_remarks' => $draft::remarksFrom($draft->cards),
@@ -114,6 +120,14 @@ final readonly class PersonalReport
         return 'Provinciale ronde';
     }
 
+    /**
+     * Het beoordeelde product, bijvoorbeeld "Oliebol naturel".
+     */
+    public function productLabel(): string
+    {
+        return $this->entry->productLabelFor($this->report->round);
+    }
+
     public function city(): ?string
     {
         return $this->entry->company->primaryLocation?->city;
@@ -127,6 +141,39 @@ final readonly class PersonalReport
     public static function number(?float $value): string
     {
         return $value === null ? '–' : rtrim(rtrim(number_format($value, 1, ',', '.'), '0'), ',');
+    }
+
+    /**
+     * De uitslag van het hoofdproduct staat in het publicatie-item; die van de naturel in het rapport zelf.
+     */
+    private static function build(Entry $entry, ConfidentialReport $report): self
+    {
+        if ($report->isPlain()) {
+            $snapshot = $report->result_snapshot ?? [];
+        } else {
+            /** @var PublicationItem|null $item */
+            $item = $entry->publicationItems
+                ->filter(fn (PublicationItem $item) => $item->round === SampleRound::Provincial)
+                ->sortByDesc('id')
+                ->first();
+
+            $snapshot = $item?->result_snapshot ?? [];
+        }
+
+        $model = ScoringModel::query()
+            ->where('edition_id', $entry->edition_id)
+            ->when(isset($snapshot['scoring_model_version']), fn ($query) => $query->where('version', $snapshot['scoring_model_version']), fn ($query) => $query->where('is_active', true))
+            ->with('criteria')
+            ->first();
+
+        return new self(
+            entry: $entry,
+            report: $report,
+            criteria: self::criteria($model?->criteria ?? collect(), $snapshot['criterion_averages'] ?? [], $report->criterion_remarks ?? []),
+            totalPoints: isset($snapshot['total_raw']) ? round((float) $snapshot['total_raw'], 1) : null,
+            grade: isset($snapshot['total']) ? (float) $snapshot['total'] : null,
+            cardCount: isset($snapshot['card_count']) ? (int) $snapshot['card_count'] : null,
+        );
     }
 
     /**

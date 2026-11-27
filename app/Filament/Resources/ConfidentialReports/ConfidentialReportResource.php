@@ -94,6 +94,7 @@ class ConfidentialReportResource extends Resource
             ->columns([
                 TextColumn::make('entry.public_name')->label('Deelnemer')->searchable()->weight('bold'),
                 TextColumn::make('entry.province.name')->label('Provincie'),
+                TextColumn::make('round')->label('Product')->formatStateUsing(fn (ConfidentialReport $record): string => $record->isPlain() ? 'Naturel' : 'Krentenbol'),
                 TextColumn::make('tested_on')->label('Gekeurd')->date('d-m')->placeholder('–'),
                 TextColumn::make('due_at')->label('Uiterlijk')
                     ->formatStateUsing(fn ($state) => $state ? DutchTime::format($state, 'dd D MMM') : '–')
@@ -146,7 +147,8 @@ class ConfidentialReportResource extends Resource
 
     private static function scoreSummary(ConfidentialReport $record): string
     {
-        $snapshot = $record->entry?->publicationItems()->latest('id')->value('result_snapshot');
+        // De naturel bewaart zijn uitslag in het rapport zelf; het hoofdproduct in het publicatie-item.
+        $snapshot = $record->isPlain() ? $record->result_snapshot : $record->entry?->publicationItems()->latest('id')->value('result_snapshot');
         $snapshot = is_string($snapshot) ? json_decode($snapshot, true) : $snapshot;
 
         return isset($snapshot['total_raw'])

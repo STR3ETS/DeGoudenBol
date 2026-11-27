@@ -67,6 +67,7 @@ final class LinkFinalizedResult
             SampleRound::Provincial => $this->linkProvincial($entry, $result, $sample),
             SampleRound::TieBreak => $this->recordTieBreak($entry, $result),
             SampleRound::Final => $this->linkFinal($entry, $result),
+            SampleRound::Plain => $this->linkPlain($entry, $result, $sample),
         };
     }
 
@@ -82,13 +83,9 @@ final class LinkFinalizedResult
         /** @var Edition $edition */
         $edition = $entry->edition;
         $visibility = $this->visibility($edition, $result);
-        $notes = Scorecard::query()->where('sample_id', $sample->getKey())->where('is_valid', true)->get(['strengths', 'opportunities', 'submitted_at']);
+        $draft = $this->reportDraft($edition, $sample);
 
-        // Briefing 29 okt §7: het persoonlijke rapport staat uiterlijk een vast aantal dagen na de keuring klaar.
-        $testedAt = DutchTime::display($notes->max('submitted_at') ?? now());
-        $dueAt = $testedAt->addDays($edition->settings->reportDueDays)->endOfDay()->utc();
-
-        DB::transaction(function () use ($entry, $edition, $result, $visibility, $notes, $testedAt, $dueAt): void {
+        DB::transaction(function () use ($entry, $edition, $result, $visibility, $draft): void {
             $batch = $this->schedule->openBatch($edition);
 
             PublicationItem::query()->updateOrCreate(
@@ -104,19 +101,53 @@ final class LinkFinalizedResult
             $entry->forceFill(['status' => EntryStatus::Linked, 'linked_at' => now()])->save();
 
             // Eerste concept van het vertrouwelijke rapport uit de geanonimiseerde panelnotities.
-            ConfidentialReport::query()->firstOrCreate(
-                ['entry_id' => $entry->getKey()],
-                [
-                    'strengths' => $this->lines($notes->pluck('strengths')),
-                    'opportunities' => $this->lines($notes->pluck('opportunities')),
-                    'tested_on' => $testedAt->toDateString(),
-                    'due_at' => $dueAt,
-                    'status' => ReportStatus::Draft,
-                ],
-            );
+            ConfidentialReport::query()->firstOrCreate(['entry_id' => $entry->getKey(), 'round' => SampleRound::Provincial], $draft);
 
             $this->audit->record('entry.linked', $entry, ['batch' => $batch->getKey(), 'visibility' => $visibility->value], null);
         });
+    }
+
+    /**
+     * Extra test naturel: een eigen conceptrapport met de uitslag erin. Geen publicatie-item en geen
+     * statuswijziging: de naturel telt niet mee voor de ranglijst en de inschrijving volgt het hoofdproduct.
+     */
+    private function linkPlain(Entry $entry, Result $result, Sample $sample): void
+    {
+        if (! $entry->plain_addon) {
+            Log::warning('Naturel-uitslag voor een inschrijving zonder naturel-test', ['entry' => $entry->ulid]);
+
+            return;
+        }
+
+        $draft = $this->reportDraft($entry->edition, $sample);
+
+        DB::transaction(function () use ($entry, $result, $draft): void {
+            $report = ConfidentialReport::query()->firstOrCreate(['entry_id' => $entry->getKey(), 'round' => SampleRound::Plain], $draft);
+            $report->forceFill(['result_snapshot' => $this->snapshot($result)])->save();
+
+            $this->audit->record('entry.plain_linked', $entry, ['report' => $report->getKey()], null);
+        });
+    }
+
+    /**
+     * Eerste concept van een rapport uit de geanonimiseerde panelnotities van het monster.
+     *
+     * @return array<string, mixed>
+     */
+    private function reportDraft(Edition $edition, Sample $sample): array
+    {
+        $notes = Scorecard::query()->where('sample_id', $sample->getKey())->where('is_valid', true)->get(['strengths', 'opportunities', 'submitted_at']);
+
+        // Briefing 29 okt §7: het persoonlijke rapport staat uiterlijk een vast aantal dagen na de keuring klaar.
+        $testedAt = DutchTime::display($notes->max('submitted_at') ?? now());
+
+        return [
+            'strengths' => $this->lines($notes->pluck('strengths')),
+            'opportunities' => $this->lines($notes->pluck('opportunities')),
+            'tested_on' => $testedAt->toDateString(),
+            'due_at' => $testedAt->addDays($edition->settings->reportDueDays)->endOfDay()->utc(),
+            'status' => ReportStatus::Draft,
+        ];
     }
 
     /**

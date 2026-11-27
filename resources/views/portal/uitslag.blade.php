@@ -24,18 +24,28 @@
         <div class="ui-app__blok grid gap-6 xl:grid-cols-2">
             {{-- Blok 1: persoonlijk rapport, binnen enkele dagen na de keuring --}}
             <section class="ui-kaart" aria-labelledby="rapport-titel">
-                <div class="ui-kaart__kop"><span class="ui-icoonvak ui-icoonvak--goud"><x-ui.icoon naam="document" /></span><div><div id="rapport-titel" class="ui-kaart__titel">Persoonlijk rapport</div><div class="ui-kaart__sub">Alleen voor jou · binnen {{ $edition?->settings->reportDueDays ?? 3 }} dagen na de keuring</div></div>@if ($report)<div class="ui-kaart__acties"><span class="ui-chip ui-chip--klein ui-chip--succes">Beschikbaar</span></div>@endif</div>
+                <div class="ui-kaart__kop"><span class="ui-icoonvak ui-icoonvak--goud"><x-ui.icoon naam="document" /></span><div><div id="rapport-titel" class="ui-kaart__titel">Persoonlijk rapport</div><div class="ui-kaart__sub">Alleen voor jou · binnen {{ $edition?->settings->reportDueDays ?? 3 }} dagen na de keuring</div></div>@if ($report || ($plainReport ?? null))<div class="ui-kaart__acties"><span class="ui-chip ui-chip--klein ui-chip--succes">Beschikbaar</span></div>@endif</div>
                 <div class="ui-kaart__inhoud !pt-2">
-                    @if ($report)
-                        <div class="mb-4 flex items-end gap-3">
-                            <span class="font-kop text-[3.2rem] leading-none font-bold text-espresso">{{ PersonalReport::number($report->totalPoints) }}</span>
-                            <span class="mb-1 text-[0.9rem] text-gedempt">van de 100 punten</span>
-                        </div>
-                        <ul class="ui-lijst mb-5">
-                            @foreach ($report->criteria as $criterion)
-                                <li class="ui-rij"><span class="ui-rij__tekst"><span class="ui-rij__titel">{{ $criterion['name'] }}</span></span><span class="ui-rij__meta"><strong class="text-espresso">{{ PersonalReport::number($criterion['score']) }}</strong> / {{ $criterion['max'] }}</span></li>
-                            @endforeach
-                        </ul>
+                    @php $rapporten = array_values(array_filter([$report, $plainReport ?? null])); @endphp
+                    @if ($rapporten !== [])
+                        {{-- Wie ook de naturel liet testen, heeft twee rapporten: elk met zijn eigen punten. --}}
+                        @foreach ($rapporten as $rapport)
+                            @if ($entry->plain_addon)
+                                <p class="mb-2 text-[0.72rem] font-extrabold tracking-[0.12em] text-goud-tekst uppercase">{{ $rapport->productLabel() }}</p>
+                            @endif
+                            <div class="mb-4 flex items-end gap-3">
+                                <span class="font-kop text-[3.2rem] leading-none font-bold text-espresso">{{ PersonalReport::number($rapport->totalPoints) }}</span>
+                                <span class="mb-1 text-[0.9rem] text-gedempt">van de 100 punten</span>
+                            </div>
+                            <ul class="ui-lijst mb-5">
+                                @foreach ($rapport->criteria as $criterion)
+                                    <li class="ui-rij"><span class="ui-rij__tekst"><span class="ui-rij__titel">{{ $criterion['name'] }}</span></span><span class="ui-rij__meta"><strong class="text-espresso">{{ PersonalReport::number($criterion['score']) }}</strong> / {{ $criterion['max'] }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endforeach
+                        @if ($entry->plain_addon && count($rapporten) === 1)
+                            <p class="mb-5 text-[0.85rem] text-gedempt">Het rapport van je {{ $report ? 'naturel oliebol' : 'oliebol met krenten' }} volgt apart. Je krijgt er een e-mail over.</p>
+                        @endif
                         <div class="flex flex-wrap gap-3">
                             <a href="{{ route('portaal.rapport', $company) }}" class="ui-knop">Open het rapport <x-ui.icoon naam="pijl-rechts" dikte="2.4" /></a>
                             <a href="{{ route('portaal.rapport', $company) }}" class="ui-knop ui-knop--ghost"><x-ui.icoon naam="download" /> Download als pdf</a>

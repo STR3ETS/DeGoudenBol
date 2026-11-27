@@ -4,6 +4,7 @@ namespace App\Domain\Ranking\Notifications;
 
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Participants\Models\ParticipantUser;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Support\DutchTime;
 use App\Support\Mail\GoldenMail;
 use Illuminate\Bus\Queueable;
@@ -19,7 +20,10 @@ class ReportAvailableNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly Entry $entry) {}
+    /**
+     * @param  SampleRound  $round  Het rapport waar de mail over gaat: het hoofdproduct of de extra naturel-test.
+     */
+    public function __construct(public readonly Entry $entry, public readonly SampleRound $round = SampleRound::Provincial) {}
 
     /**
      * @return list<string>
@@ -31,22 +35,25 @@ class ReportAvailableNotification extends Notification implements ShouldQueue
 
     public function toMail(ParticipantUser $notifiable): GoldenMail
     {
-        $entry = $this->entry->loadMissing(['company', 'edition', 'confidentialReport']);
-        $report = $entry->confidentialReport;
+        $entry = $this->entry->loadMissing(['company', 'edition', 'confidentialReport', 'plainReport']);
+        $report = $entry->reportFor($this->round);
+        $plain = $this->round === SampleRound::Plain;
         $firstName = Str::before(trim((string) $notifiable->name), ' ') ?: $notifiable->name;
         $publication = $entry->edition->main_publication_at;
 
         return (new GoldenMail)
-            ->subject('Uw keuringsrapport is beschikbaar | '.config('app.name'))
+            ->subject(($plain ? 'Uw keuringsrapport van de naturel oliebol is beschikbaar | ' : 'Uw keuringsrapport is beschikbaar | ').config('app.name'))
             ->hero('Uw keuringsrapport', 'staat voor u klaar.')
             ->preheader('Uw persoonlijke beoordelingsrapport staat klaar. Bekijk de uitslag van uw oliebol.')
             ->recipient($notifiable->email)
             ->greeting("Beste {$firstName},")
-            ->line('Het is zover. Het testpanel heeft uw ingezonden oliebol onafhankelijk beoordeeld. Uw persoonlijke keuringsrapport is nu beschikbaar.')
+            ->line($plain
+                ? 'Het testpanel heeft ook uw naturel oliebol onafhankelijk beoordeeld. Het keuringsrapport van de naturel is nu beschikbaar.'
+                : 'Het is zover. Het testpanel heeft uw ingezonden oliebol onafhankelijk beoordeeld. Uw persoonlijke keuringsrapport is nu beschikbaar.')
             ->line('In het rapport leest u hoe uw product scoort op onder andere smaak, structuur, versheid en totaalindruk, inclusief een toelichting van het panel.')
             ->panel('Uw persoonlijke keuring', 'Officieel beoordelingsrapport', [
                 'Deelnemer: '.$entry->company->name,
-                'Product: '.$entry->productLabel(),
+                'Product: '.$entry->productLabelFor($this->round),
                 $report?->tested_on ? 'Testdatum: '.DutchTime::format($report->tested_on, 'D MMMM YYYY') : null,
             ], 'De beoordeling bestaat uit acht onderdelen en een gewogen totaalscore van maximaal 100 punten.')
             ->action('Bekijk uw keuringsrapport', route('portaal.rapport', $entry->company))

@@ -1,4 +1,5 @@
 @php
+    use App\Domain\Testing\Enums\SampleRound;
     use App\Filament\Pages\Judging;
     use App\Support\DutchTime;
     use App\Support\Portal\PersonalReport;
@@ -6,7 +7,12 @@
     $rows = $this->rows;
     $progress = $this->progress();
     $entry = $this->current();
-    $state = $entry ? Judging::state($entry) : null;
+    $state = $this->workState();
+    $naturel = $entry !== null && $this->round() === SampleRound::Plain;
+    $rapport = $entry ? $this->finalReport() : null;
+    $concept = $entry ? $this->draft() : null;
+    $product = $naturel ? ['product' => 'naturel'] : [];
+    $bollen = $naturel ? 'naturel oliebollen' : 'oliebollen';
     $criteria = $this->criteria();
     $maximum = array_sum(array_column($criteria, 'max'));
     $report = $entry ? $this->report() : null;
@@ -53,6 +59,7 @@
                                 <span class="block truncate text-[0.88rem] font-bold text-espresso">{{ $this->displayName($row['name'], $row['code']) }}</span>
                                 <span class="block truncate text-[0.72rem] text-gedempt">{{ $this->blind ? $row['province'] : $row['code'].' · '.$row['province'] }}</span>
                             </span>
+                            <span class="flex shrink-0 flex-col items-end gap-1">
                             @if ($row['state'] === 'klaar')
                                 <span class="dgb-pill bg-status-succes-bg text-status-succes">{{ $grade($row['grade']) }}</span>
                             @elseif ($row['state'] === 'open' && $row['concept'] !== null)
@@ -64,6 +71,15 @@
                             @else
                                 <span class="dgb-pill bg-zand text-gedempt">Nog niet binnen</span>
                             @endif
+                            @if ($row['plain'] !== null)
+                                <span class="dgb-pill {{ $row['plain']['grade'] !== null ? 'bg-status-succes-bg text-status-succes' : 'bg-zand text-gedempt' }}" title="Extra test: naturel oliebol">N {{ match (true) {
+                                    $row['plain']['grade'] !== null => $grade($row['plain']['grade']),
+                                    $row['plain']['concept'] !== null => $grade($row['plain']['concept']).' concept',
+                                    $row['plain']['filled'] > 0 => $row['plain']['filled'].'/'.count($criteria),
+                                    default => 'open',
+                                } }}</span>
+                            @endif
+                            </span>
                         </button>
                     @empty
                         <div class="dgb-empty">
@@ -92,6 +108,17 @@
                         </div>
                     </div>
 
+                    @if ($entry->plain_addon)
+                        <div class="dgb-card flex flex-wrap items-center gap-3 px-4 py-3">
+                            <p class="text-[0.85rem] font-bold text-espresso">Deze bakker heeft twee keuringen:</p>
+                            <div class="flex rounded-full bg-zand p-1" role="group" aria-label="Product">
+                                <button type="button" class="rounded-full px-4 py-1.5 text-[0.82rem] font-bold {{ $naturel ? 'text-gedempt' : 'bg-espresso text-white' }}" wire:click="chooseProduct('krenten')" aria-pressed="{{ $naturel ? 'false' : 'true' }}">Krentenbol</button>
+                                <button type="button" class="rounded-full px-4 py-1.5 text-[0.82rem] font-bold {{ $naturel ? 'bg-espresso text-white' : 'text-gedempt' }}" wire:click="chooseProduct('naturel')" aria-pressed="{{ $naturel ? 'true' : 'false' }}">Naturel</button>
+                            </div>
+                            <p class="min-w-0 flex-1 text-[0.8rem] text-gedempt">Elk met eigen cijfers, een eigen rapport en een eigen mail. Je werkt nu aan de <strong class="text-espresso">{{ $naturel ? 'naturel' : 'krentenbol' }}</strong>.</p>
+                        </div>
+                    @endif
+
                     <div class="flex flex-wrap gap-1 rounded-full bg-white p-1 shadow-sm" role="tablist">
                         @foreach (Judging::TABS as $key => $label)
                             <button type="button" role="tab" wire:click="openTab('{{ $key }}')" aria-selected="{{ $this->tab === $key ? 'true' : 'false' }}"
@@ -103,9 +130,9 @@
                     @if ($this->tab === 'beoordelen')
                         @if ($state === 'wacht')
                             <div class="dgb-card flex flex-col items-start gap-3 p-6">
-                                <p class="text-[1.05rem] font-extrabold text-espresso">De oliebollen zijn nog niet binnen</p>
+                                <p class="text-[1.05rem] font-extrabold text-espresso">De {{ $bollen }} zijn nog niet binnen</p>
                                 <p class="text-[0.88rem] text-gedempt">Zijn ze er? Klik dan hieronder. Daarna vul je de cijfers in.</p>
-                                <button type="button" class="dgb-chip dgb-chip--goud" wire:click="receive" wire:loading.attr="disabled">Oliebollen zijn binnen</button>
+                                <button type="button" class="dgb-chip dgb-chip--goud" wire:click="receive" wire:loading.attr="disabled">{{ $naturel ? 'Naturel oliebollen zijn binnen' : 'Oliebollen zijn binnen' }}</button>
                             </div>
                         @elseif ($state === 'klaar')
                             <div class="dgb-card p-6">
@@ -158,7 +185,7 @@
                                         $ingevuld = collect($criteria)->filter(fn (array $criterion): bool => is_numeric($kaart['scores'][$criterion['code']] ?? null));
                                         $totaal = (int) $ingevuld->sum(fn (array $criterion): int => (int) $kaart['scores'][$criterion['code']]);
                                     @endphp
-                                    <div wire:key="kaart-{{ $entry->ulid }}-{{ $code }}" class="flex flex-col gap-4"
+                                    <div wire:key="kaart-{{ $entry->ulid }}-{{ $naturel ? 'naturel' : 'krenten' }}-{{ $code }}" class="flex flex-col gap-4"
                                         x-data="{ totaal: {{ $totaal }}, ingevuld: {{ $ingevuld->count() }}, reken() { const v = [...$el.querySelectorAll('[data-score]')].map(i => i.value.trim()).filter(x => x !== ''); this.ingevuld = v.length; this.totaal = v.reduce((s, x) => s + (parseInt(x, 10) || 0), 0); }, cijfer() { return this.ingevuld === {{ count($criteria) }} ? (this.totaal / {{ max($maximum, 1) / 10 }}).toFixed(1).replace('.', ',') : '–'; } }">
                                         @if ($this->pending()->count() > 1)
                                             <p class="text-[0.95rem] font-extrabold text-espresso">Jurylid {{ $code }}</p>
@@ -204,7 +231,7 @@
                                         <p>Monster {{ $this->sample()->label() }}. Je kunt alles aanpassen tot je op "Definitief maken" klikt.</p>
                                     </div>
                                     <div class="flex flex-wrap gap-2">
-                                        @if ($entry->judgingDraft !== null)
+                                        @if ($concept !== null)
                                             <button type="button" class="dgb-chip" wire:click="discardDraft" wire:confirm="Alles wissen wat je voor deze bakker hebt ingevuld?" wire:loading.attr="disabled">Invoer wissen</button>
                                         @endif
                                         <button type="button" class="dgb-chip" wire:click="openTab('rapport')">Rapport bekijken →</button>
@@ -217,21 +244,21 @@
 
                     {{-- Tab 2: rapport --}}
                     @if ($this->tab === 'rapport')
-                        @if ($entry->confidentialReport === null && $this->conceptReady())
+                        @if ($rapport === null && $this->conceptReady())
                             <div class="dgb-card flex flex-wrap items-center gap-3 p-4">
                                 <p class="min-w-0 flex-1 text-[0.88rem] text-espresso"><strong>Dit is het concept.</strong> Klopt het? Maak het dan definitief. Klopt er iets niet? Pas het aan bij Beoordelen.</p>
                                 <button type="button" class="dgb-chip" wire:click="openTab('beoordelen')">← Aanpassen</button>
                                 <button type="button" class="dgb-chip dgb-chip--goud" wire:click="makeFinal" wire:confirm="{{ $definitief }}" wire:loading.attr="disabled">Definitief maken</button>
                             </div>
-                            <iframe src="{{ route('documenten.rapport-concept', ['entry' => $entry->ulid]) }}" title="Conceptrapport" class="h-[62rem] w-full rounded-3xl border border-espresso/10 bg-white" loading="lazy"></iframe>
-                        @elseif ($entry->confidentialReport === null)
+                            <iframe src="{{ route('documenten.rapport-concept', ['entry' => $entry->ulid, ...$product]) }}" title="Conceptrapport" class="h-[62rem] w-full rounded-3xl border border-espresso/10 bg-white" loading="lazy"></iframe>
+                        @elseif ($rapport === null)
                             <div class="dgb-card dgb-empty"><p class="text-[0.95rem] font-bold text-espresso">Nog geen rapport</p><p class="text-[0.8rem] text-gedempt">Het rapport staat hier zodra alle cijfers zijn ingevuld.</p></div>
                         @elseif (! $this->mayViewReports())
                             <div class="dgb-card dgb-empty"><p class="text-[0.95rem] font-bold text-espresso">Je mag het rapport niet openen</p><p class="text-[0.8rem] text-gedempt">Dat kan met de rol Scorecontrole, Communicatie of Publicatie.</p></div>
                         @else
                             @php
-                                $reportFrame = route('documenten.rapporten', ['ids' => $entry->confidentialReport->getKey(), 'ingesloten' => 1]);
-                                $reportUrl = $this->blind ? $reportFrame : route('documenten.rapporten', ['ids' => $entry->confidentialReport->getKey()]);
+                                $reportFrame = route('documenten.rapporten', ['ids' => $rapport->getKey(), 'ingesloten' => 1]);
+                                $reportUrl = $this->blind ? $reportFrame : route('documenten.rapporten', ['ids' => $rapport->getKey()]);
                             @endphp
                             <div class="flex flex-wrap items-center gap-3">
                                 <a href="{{ $reportUrl }}" target="_blank" rel="noopener" class="dgb-chip dgb-chip--goud">Printen of opslaan als pdf</a>
@@ -257,15 +284,15 @@
                     {{-- Tab 4: e-mail --}}
                     @if ($this->tab === 'mail')
                         <div class="dgb-card flex flex-col items-start gap-3 p-6">
-                            @if ($entry->confidentialReport === null && $this->conceptReady() && $this->mayViewReports())
+                            @if ($rapport === null && $this->conceptReady() && $this->mayViewReports())
                                 <p class="text-[1.05rem] font-extrabold text-espresso">Definitief maken en mailen</p>
                                 <p class="text-[0.88rem] text-gedempt">Het cijfer wordt vastgelegd en de bakker krijgt één mail met de link naar zijn rapport. Het rapport staat dan ook in zijn portaal. De ranglijst blijft geheim.</p>
                                 <button type="button" class="dgb-chip dgb-chip--goud" wire:click="finalizeAndMail" wire:confirm="Definitief maken en het rapport naar de bakker mailen? Daarna kun je de cijfers niet meer aanpassen." wire:loading.attr="disabled">Definitief maken en mailen</button>
-                            @elseif ($entry->confidentialReport === null)
+                            @elseif ($rapport === null)
                                 <p class="text-[1.05rem] font-extrabold text-espresso">Nog niets om te mailen</p>
                                 <p class="text-[0.88rem] text-gedempt">Vul eerst alle cijfers in bij Beoordelen.</p>
-                            @elseif ($entry->confidentialReport->isPublished())
-                                <span class="dgb-pill bg-status-succes-bg text-status-succes">Gemaild op {{ DutchTime::format($entry->confidentialReport->published_at, 'D MMMM, HH:mm') }}</span>
+                            @elseif ($rapport->isPublished())
+                                <span class="dgb-pill bg-status-succes-bg text-status-succes">Gemaild op {{ DutchTime::format($rapport->published_at, 'D MMMM, HH:mm') }}</span>
                                 <p class="text-[0.88rem] text-espresso">De bakker heeft een mail met de link naar zijn rapport. Het staat in zijn portaal; daar kan hij het als pdf opslaan.</p>
                             @elseif (! $this->mayViewReports())
                                 <p class="text-[1.05rem] font-extrabold text-espresso">Je mag het rapport niet mailen</p>
@@ -282,7 +309,7 @@
                             <div class="dgb-card dgb-empty"><p class="text-[0.95rem] font-bold text-espresso">In de mail staat de naam van de bakker</p><p class="text-[0.8rem] text-gedempt">Zet links "Blind keuren" uit om de mail te bekijken.</p></div>
                         @else
                             <p class="text-[0.95rem] font-extrabold text-espresso">Dit staat in de mail</p>
-                            <iframe src="{{ route('documenten.rapport-mail', ['entry' => $entry->ulid]) }}" title="De mail aan de bakker" class="h-[58rem] w-full rounded-3xl border border-espresso/10 bg-white" loading="lazy"></iframe>
+                            <iframe src="{{ route('documenten.rapport-mail', ['entry' => $entry->ulid, ...$product]) }}" title="De mail aan de bakker" class="h-[58rem] w-full rounded-3xl border border-espresso/10 bg-white" loading="lazy"></iframe>
                         @endif
                     @endif
                 @endif

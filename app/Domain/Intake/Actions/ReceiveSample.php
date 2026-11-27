@@ -35,6 +35,10 @@ final class ReceiveSample
             throw new InvalidArgumentException('Voor deze inschrijving kan nu geen monster worden ontvangen (status: '.$entry->status->getLabel().', ronde: '.$round->getLabel().').');
         }
 
+        if ($round === SampleRound::Plain) {
+            $this->assertPlainCanBeReceived($entry);
+        }
+
         $entry->loadMissing(['edition', 'deliverySlot']);
         $receivedAt = $data->receivedAt ?? now();
         $windowMinutes = $entry->edition->settings->freshnessWindowMinutes;
@@ -81,13 +85,35 @@ final class ReceiveSample
 
     /**
      * Provinciale ronde: nog niet ontvangen inschrijvingen. Beslisronde en finale: al gepubliceerde deelnemers.
+     * Naturel: iedere deelnemer die meedoet, los van hoe ver de keuring van zijn hoofdproduct is.
      *
      * @return list<EntryStatus>
      */
     public static function receivableStatuses(SampleRound $round): array
     {
-        return $round === SampleRound::Provincial
-            ? [EntryStatus::Registered, EntryStatus::Scheduled, EntryStatus::FreshnessExpired]
-            : [EntryStatus::Published, EntryStatus::Confidential, EntryStatus::Linked];
+        return match ($round) {
+            SampleRound::Provincial => [EntryStatus::Registered, EntryStatus::Scheduled, EntryStatus::FreshnessExpired],
+            SampleRound::Plain => [
+                EntryStatus::Registered, EntryStatus::Scheduled, EntryStatus::FreshnessExpired, EntryStatus::Received, EntryStatus::Numbered,
+                EntryStatus::Scored, EntryStatus::Reviewed, EntryStatus::Linked, EntryStatus::Published, EntryStatus::Confidential,
+            ],
+            default => [EntryStatus::Published, EntryStatus::Confidential, EntryStatus::Linked],
+        };
+    }
+
+    /**
+     * De naturel-test is een betaalde extra en wordt per bakker één keer ontvangen.
+     */
+    private function assertPlainCanBeReceived(Entry $entry): void
+    {
+        if (! $entry->plain_addon) {
+            throw new InvalidArgumentException('Deze bakker heeft de naturel-test niet gekocht.');
+        }
+
+        $sampleIds = $this->vault->asSystem(fn () => $this->vault->sampleIdsForEntry($entry->ulid, 'controle dubbele ontvangst naturel'));
+
+        if (Sample::query()->whereKey($sampleIds)->where('round', SampleRound::Plain)->exists()) {
+            throw new InvalidArgumentException('De naturel oliebollen van deze bakker zijn al binnengemeld.');
+        }
     }
 }

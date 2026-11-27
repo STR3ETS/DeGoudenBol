@@ -79,7 +79,7 @@
 
                 <div class="rap__intro">
                     <div>
-                        <div class="label">Het {{ $maximum }}-puntenmodel</div>
+                        <div class="label">Het {{ $maximum }}-puntenmodel &middot; {{ $report->productLabel() }}</div>
                         <h1 class="rap__titel kop-font">{{ $telwoorden[$aantal] ?? $aantal.' onderdelen' }}, <em>{{ $maximum === 100 ? 'honderd punten' : $maximum.' punten' }}</em></h1>
                         <p class="rap__sub">Blind beoordeeld.@if ($maximum === 100) Het totaal gedeeld door 10 is het rapportcijfer.@endif @if ($report->cardCount > 1) Gemiddelde van {{ $report->cardCount }} geldige scorekaarten.@endif</p>
                     </div>

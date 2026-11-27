@@ -9,6 +9,7 @@ use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Services\AuditLogger;
 use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Domain\Ranking\Notifications\ReportAvailableNotification;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Filament\Resources\ConfidentialReports\ConfidentialReportResource;
 use App\Filament\Resources\Entries\EntryResource;
 use App\Filament\Resources\PressReleases\PressReleaseResource;
@@ -75,9 +76,9 @@ class DocumentController extends Controller
             ->whereKey($this->ids($request))
             ->with(['entry.company.primaryLocation', 'entry.edition', 'entry.province', 'entry.publicationItems'])
             ->get()
-            ->map(fn (ConfidentialReport $report) => $report->entry ? PersonalReport::for($report->entry->setRelation('confidentialReport', $report), preview: true) : null)
+            ->map(fn (ConfidentialReport $report) => PersonalReport::forReport($report))
             ->filter()
-            ->sortBy(fn (PersonalReport $report) => $report->entry->public_name)
+            ->sortBy(fn (PersonalReport $report) => $report->entry->public_name.' '.$report->report->round->value)
             ->values();
 
         abort_if($reports->isEmpty(), 404, 'Geen rapporten in deze selectie.');
@@ -106,13 +107,13 @@ class DocumentController extends Controller
      * Het rapport zoals het wordt, zolang de cijfers op het scherm Keuring nog concept zijn. Zonder naam
      * van de bakker in de balk; alleen voor wie daar mag keuren.
      */
-    public function conceptReport(Entry $entry, AuditLogger $audit): View|RedirectResponse
+    public function conceptReport(Request $request, Entry $entry, AuditLogger $audit): View|RedirectResponse
     {
         if ($redirect = $this->guard(EntryScoring::userMayJudge())) {
             return $redirect;
         }
 
-        $report = PersonalReport::concept($entry);
+        $report = PersonalReport::concept($entry, $this->round($request));
 
         abort_if($report === null, 404, 'Nog niet alle cijfers zijn ingevuld.');
 
@@ -131,7 +132,7 @@ class DocumentController extends Controller
      * De mail "Uw keuringsrapport is beschikbaar" zoals de bakker hem krijgt, om vooraf te bekijken op
      * het scherm Keuring (vraag Gill 27 nov 2026). Er wordt niets verstuurd.
      */
-    public function reportMail(Entry $entry): Response|RedirectResponse
+    public function reportMail(Request $request, Entry $entry): Response|RedirectResponse
     {
         if ($redirect = $this->guard(EntryScoring::userMayJudge())) {
             return $redirect;
@@ -141,7 +142,15 @@ class DocumentController extends Controller
 
         abort_if($owner === null, 404, 'Deze bakker heeft geen account om naar te mailen.');
 
-        return response((string) (new ReportAvailableNotification($entry))->toMail($owner)->render());
+        return response((string) (new ReportAvailableNotification($entry, $this->round($request)))->toMail($owner)->render());
+    }
+
+    /**
+     * Het scherm Keuring vraagt met "?product=naturel" om het rapport of de mail van de extra naturel-test.
+     */
+    private function round(Request $request): SampleRound
+    {
+        return $request->query('product') === 'naturel' ? SampleRound::Plain : SampleRound::Provincial;
     }
 
     /**

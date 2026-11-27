@@ -3,6 +3,7 @@
 namespace App\Domain\Ranking\Models;
 
 use App\Domain\Participants\Models\Entry;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Support\Models\DomainModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,14 +15,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * worden er scorekaarten van; die zijn daarna onveranderlijk en het concept verdwijnt.
  *
  * Het concept hangt aan de inschrijving en kent geen testnummer: de koppeling tussen bakker en
- * monster blijft uitsluitend in de kluis. De kaarten staan per jurycode (P01).
+ * monster blijft uitsluitend in de kluis. De kaarten staan per jurycode (P01). Per ronde één concept:
+ * het hoofdproduct ("provincial") en, voor wie hem kocht, de naturel ("plain").
  *
+ * @property SampleRound $round
  * @property array<string, array{scores?: array<string, string>, remarks?: array<string, string>, strengths?: string, opportunities?: string}> $cards
  */
-#[Fillable(['entry_id', 'cards', 'tested_on', 'updated_by'])]
+#[Fillable(['entry_id', 'round', 'cards', 'tested_on', 'updated_by'])]
 class JudgingDraft extends DomainModel
 {
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'round' => 'provincial',
+    ];
 
     public const int REMARK_LENGTH = 70;
 
@@ -34,6 +44,7 @@ class JudgingDraft extends DomainModel
     {
         return [
             'cards' => 'array',
+            'round' => SampleRound::class,
             'tested_on' => 'immutable_date',
             'updated_by' => 'integer',
         ];

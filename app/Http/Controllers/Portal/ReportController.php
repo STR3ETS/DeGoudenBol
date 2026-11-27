@@ -22,12 +22,12 @@ class ReportController extends Controller
         $company = $access->resolve($request->user('participant'), $bedrijf);
         $edition = Edition::current();
         $entry = $edition ? $company->entries()->where('edition_id', $edition->getKey())->first() : null;
-        $report = $entry ? PersonalReport::for($entry) : null;
+        $reports = $entry ? PersonalReport::publishedFor($entry) : [];
 
-        abort_if($report === null, 404, 'Uw persoonlijke rapport is nog niet beschikbaar.');
+        abort_if($reports === [], 404, 'Uw persoonlijke rapport is nog niet beschikbaar.');
 
         return view('documents.report', [
-            'reports' => collect([$report]),
+            'reports' => collect($reports),
             'title' => 'Rapport '.$company->name,
             'backUrl' => route('portaal.uitslag', $company),
             'backLabel' => 'Terug naar het portaal',

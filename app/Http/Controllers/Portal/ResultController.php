@@ -13,6 +13,7 @@ use App\Domain\Participants\Services\CompanyAccess;
 use App\Domain\Platform\Services\AuditLogger;
 use App\Domain\Ranking\Actions\RespondToFinalInvitation;
 use App\Domain\Ranking\Models\RankingSnapshot;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Http\Controllers\Controller;
 use App\Support\Portal\PersonalReport;
 use Illuminate\Contracts\View\View;
@@ -42,6 +43,7 @@ class ResultController extends Controller
             'position' => $position,
             'finalist' => $entry?->finalist,
             'report' => $entry ? PersonalReport::for($entry) : null,
+            'plainReport' => $entry ? PersonalReport::for($entry, round: SampleRound::Plain) : null,
             'objections' => $entry?->objections()->orderByDesc('submitted_at')->get() ?? collect(),
             'objectionDeadline' => $entry?->published_at?->addWeekdays(Objection::WINDOW_WORKING_DAYS),
         ]);

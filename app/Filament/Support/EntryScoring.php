@@ -6,6 +6,7 @@ use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Ranking\Actions\PublishPersonalReport;
 use App\Domain\Testing\Actions\FinalizeResult;
+use App\Domain\Testing\Enums\SampleRound;
 use App\Domain\Testing\Models\Sample;
 use App\Domain\Vault\Services\VaultService;
 use App\Filament\Resources\ConfidentialReports\ConfidentialReportResource;
@@ -92,23 +93,26 @@ final class EntryScoring
     }
 
     /**
-     * Het open monster van deze inschrijving: het nieuwste genummerde monster zonder definitieve uitslag.
-     * Eén gelogde inzage in de kluis per verzoek, hoe vaak het scherm het monster ook nodig heeft.
+     * Het open monster van deze inschrijving in een ronde: het nieuwste genummerde monster zonder
+     * definitieve uitslag. Eén gelogde inzage in de kluis per verzoek, hoe vaak het scherm het ook nodig heeft.
      */
-    public static function sample(Entry $entry): ?Sample
+    public static function sample(Entry $entry, SampleRound $round = SampleRound::Provincial): ?Sample
     {
-        if (! self::allows($entry)) {
+        $allowed = $round === SampleRound::Plain ? ($entry->plain_addon && self::userMayJudge()) : self::allows($entry);
+
+        if (! $allowed) {
             return null;
         }
 
         $attributes = request()->attributes;
-        $key = 'entry-scoring.sample.'.$entry->getKey();
+        $key = self::sampleKey($entry, $round);
 
         if (! $attributes->has($key)) {
             $sampleIds = app(VaultService::class)->sampleIdsForEntry($entry->ulid, self::VAULT_REASON);
 
             $attributes->set($key, Sample::query()
                 ->whereKey($sampleIds)
+                ->where('round', $round)
                 ->whereNotNull('sample_number')
                 ->with('result')
                 ->orderByDesc('id')
@@ -117,6 +121,19 @@ final class EntryScoring
         }
 
         return $attributes->get($key);
+    }
+
+    /**
+     * Na het binnenmelden bestaat er een nieuw monster; wat dit verzoek al had opgezocht klopt dan niet meer.
+     */
+    public static function forgetSample(Entry $entry, SampleRound $round = SampleRound::Provincial): void
+    {
+        request()->attributes->remove(self::sampleKey($entry, $round));
+    }
+
+    private static function sampleKey(Entry $entry, SampleRound $round): string
+    {
+        return 'entry-scoring.sample.'.$entry->getKey().'.'.$round->value;
     }
 
     /**

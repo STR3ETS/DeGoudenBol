@@ -45,6 +45,10 @@ use Throwable;
  * 2026): aanpassen en wissen kan tot "Definitief maken". Pas dan ontstaan de scorekaarten, en die
  * zijn onveranderlijk. De teksten op het rapport blijven daarna aan te passen.
  *
+ * Wie de extra naturel-test kocht, heeft twee keuringen: bovenaan kies je "Krentenbol" of "Naturel".
+ * De naturel is een tweede monster met een eigen testnummer, eigen kaarten en een eigen rapport; hij
+ * telt niet mee voor de ranglijst en verandert de status van de inschrijving niet.
+ *
  * Wie hier keurt, ziet welke bakker bij welk testnummer hoort. Het scherm is er daarom alleen voor wie
  * de kluis mag inzien én scores mag invoeren; iedere inzage wordt vastgelegd. Namen staan standaard uit.
  */
@@ -72,6 +76,10 @@ class Judging extends Page
 
     #[Url(as: 'tab')]
     public string $tab = 'beoordelen';
+
+    /** Welke keuring van de bakker open staat: "krenten" (het hoofdproduct) of "naturel" (de extra test). */
+    #[Url(as: 'product')]
+    public string $product = 'krenten';
 
     /** Namen verbergen: de lijst en het scherm tonen alleen de deelnemercode. */
     #[Session]
@@ -138,7 +146,7 @@ class Judging extends Page
     /**
      * De bakkers van deze editie die betaald hebben, met waar ze staan in de keuring.
      *
-     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int}>
+     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int, plain: ?array{grade: ?float, concept: ?float, filled: int}}>
      */
     #[Computed]
     public function rows(): array
@@ -155,7 +163,7 @@ class Judging extends Page
         $rows = Entry::query()
             ->where('edition_id', $edition->getKey())
             ->whereIn('status', [...self::waitingStatuses(), ...self::openStatuses(), ...self::doneStatuses()])
-            ->with(['province', 'publicationItems', 'judgingDraft'])
+            ->with(['province', 'publicationItems', 'judgingDraft', 'plainDraft', 'plainReport'])
             ->get()
             ->map(function (Entry $entry) use ($criteria, $decimals): array {
                 $state = self::state($entry);
@@ -170,6 +178,11 @@ class Judging extends Page
                     'grade' => self::grade($entry),
                     'concept' => $draft?->grade($criteria, $decimals),
                     'filled' => $draft?->filled($criteria) ?? 0,
+                    'plain' => ! $entry->plain_addon ? null : [
+                        'grade' => isset($entry->plainReport?->result_snapshot['total']) ? (float) $entry->plainReport->result_snapshot['total'] : null,
+                        'concept' => $entry->plainReport === null ? $entry->plainDraft?->grade($criteria, $decimals) : null,
+                        'filled' => $entry->plainReport === null ? ($entry->plainDraft?->filled($criteria) ?? 0) : 0,
+                    ],
                 ];
             });
 
@@ -206,8 +219,55 @@ class Judging extends Page
         return Entry::query()
             ->where('edition_id', $edition->getKey())
             ->where('ulid', $this->selected)
-            ->with(['province', 'edition', 'company.primaryLocation', 'confidentialReport', 'publicationItems', 'judgingDraft'])
+            ->with(['province', 'edition', 'company.primaryLocation', 'confidentialReport', 'plainReport', 'publicationItems', 'judgingDraft', 'plainDraft'])
             ->first();
+    }
+
+    /**
+     * De ronde van de keuring die open staat. Naturel alleen bij een bakker die de extra test kocht.
+     */
+    public function round(): SampleRound
+    {
+        return $this->product === 'naturel' && $this->current()?->plain_addon ? SampleRound::Plain : SampleRound::Provincial;
+    }
+
+    /**
+     * Waar de open keuring staat: "wacht" (nog niet binnen), "open" (invullen) of "klaar" (cijfer ligt vast).
+     * Het hoofdproduct volgt de status van de inschrijving; de naturel zijn eigen monster en rapport.
+     */
+    public function workState(): ?string
+    {
+        $entry = $this->current();
+
+        if ($entry === null) {
+            return null;
+        }
+
+        if ($this->round() !== SampleRound::Plain) {
+            return self::state($entry);
+        }
+
+        return match (true) {
+            $entry->plainReport !== null => 'klaar',
+            $this->sample() !== null => 'open',
+            default => 'wacht',
+        };
+    }
+
+    /**
+     * Het concept van de open keuring.
+     */
+    public function draft(): ?JudgingDraft
+    {
+        return $this->current()?->draftFor($this->round());
+    }
+
+    /**
+     * Het rapport van de open keuring, zodra het cijfer vastligt.
+     */
+    public function finalReport(): ?ConfidentialReport
+    {
+        return $this->current()?->reportFor($this->round());
     }
 
     /**
@@ -218,7 +278,7 @@ class Judging extends Page
     {
         $entry = $this->current();
 
-        return $entry === null ? null : EntryScoring::sample($entry);
+        return $entry === null ? null : EntryScoring::sample($entry, $this->round());
     }
 
     /**
@@ -257,7 +317,7 @@ class Judging extends Page
     {
         $entry = $this->current();
 
-        return $entry === null ? null : PersonalReport::for($entry, preview: true);
+        return $entry === null ? null : PersonalReport::for($entry, preview: true, round: $this->round());
     }
 
     /**
@@ -286,14 +346,24 @@ class Judging extends Page
      */
     public function conceptReady(): bool
     {
-        $entry = $this->current();
-
-        return $entry !== null && self::state($entry) === 'open' && ($entry->judgingDraft?->isComplete($this->criteria()) ?? false);
+        return $this->workState() === 'open' && ($this->draft()?->isComplete($this->criteria()) ?? false);
     }
 
     public function select(string $ulid): void
     {
         $this->selected = $ulid;
+        $this->tab = 'beoordelen';
+        $this->product = 'krenten';
+        $this->forgetSelection();
+        $this->loadWork();
+    }
+
+    /**
+     * Wisselt tussen de keuring van de krentenbol en die van de naturel.
+     */
+    public function chooseProduct(string $product): void
+    {
+        $this->product = $product === 'naturel' ? 'naturel' : 'krenten';
         $this->tab = 'beoordelen';
         $this->forgetSelection();
         $this->loadWork();
@@ -342,13 +412,15 @@ class Judging extends Page
     public function receive(ReceiveSample $receive, AssignSampleNumber $assign, QueueSamplesForPanel $queue): void
     {
         $entry = $this->current();
+        $round = $this->round();
 
-        if ($entry === null || self::state($entry) !== 'wacht') {
+        if ($entry === null || $this->workState() !== 'wacht') {
             return;
         }
 
         try {
-            $sample = $receive($entry, new IntakeData(pieceCount: self::DEFAULT_PIECE_COUNT, notes: 'Binnengemeld bij de keuring.'), auth()->user(), SampleRound::Provincial, notify: false);
+            $notes = $round === SampleRound::Plain ? 'Naturel binnengemeld bij de keuring.' : 'Binnengemeld bij de keuring.';
+            $sample = $receive($entry, new IntakeData(pieceCount: self::DEFAULT_PIECE_COUNT, notes: $notes), auth()->user(), $round, notify: false);
             $sample = $assign($sample, auth()->user());
             $queue([$sample]);
         } catch (Throwable $exception) {
@@ -357,6 +429,7 @@ class Judging extends Page
             return;
         }
 
+        EntryScoring::forgetSample($entry, $round);
         $this->forgetSelection();
         $this->loadWork();
         unset($this->rows);
@@ -369,13 +442,11 @@ class Judging extends Page
      */
     public function discardDraft(): void
     {
-        $entry = $this->current();
-
-        if ($entry === null || self::state($entry) !== 'open') {
+        if ($this->workState() !== 'open') {
             return;
         }
 
-        $entry->judgingDraft()->delete();
+        $this->draft()?->delete();
 
         $this->forgetSelection();
         $this->loadWork();
@@ -391,6 +462,7 @@ class Judging extends Page
     public function makeFinal(FinalizeResult $finalize): bool
     {
         $entry = $this->current();
+        $round = $this->round();
         $sample = $this->sample();
 
         if ($entry === null || $sample === null) {
@@ -423,10 +495,10 @@ class Judging extends Page
         $remarks = JudgingDraft::remarksFrom($this->cards);
 
         if ($remarks !== []) {
-            ConfidentialReport::query()->where('entry_id', $entry->getKey())->first()?->forceFill(['criterion_remarks' => $remarks])->save();
+            ConfidentialReport::query()->where('entry_id', $entry->getKey())->where('round', $round)->first()?->forceFill(['criterion_remarks' => $remarks])->save();
         }
 
-        $entry->judgingDraft()->delete();
+        JudgingDraft::query()->where('entry_id', $entry->getKey())->where('round', $round)->delete();
 
         $this->forgetSelection();
         $this->loadWork();
@@ -454,7 +526,7 @@ class Judging extends Page
      */
     public function mailReport(PublishPersonalReport $publish): void
     {
-        $report = $this->current()?->confidentialReport;
+        $report = $this->finalReport();
 
         if ($report === null || $report->isPublished() || ! $this->mayViewReports()) {
             return;
@@ -559,8 +631,10 @@ class Judging extends Page
         // kan dan geen veld op naam bewaren.
         $blank = array_fill_keys(array_column($this->criteria(), 'code'), '');
 
-        if (self::state($entry) === 'open') {
-            $draft = $entry->judgingDraft;
+        $state = $this->workState();
+
+        if ($state === 'open') {
+            $draft = $this->draft();
             $card = ['scores' => $blank, 'remarks' => $blank, 'strengths' => '', 'opportunities' => ''];
             $cards = $this->pending()->mapWithKeys(fn (ServingAssignment $assignment): array => [$assignment->panelist->display_code => $card])->all();
 
@@ -568,7 +642,7 @@ class Judging extends Page
             $this->testedOn = $draft?->tested_on?->toDateString() ?? $this->testedOn;
         }
 
-        $report = self::state($entry) === 'klaar' ? $entry->confidentialReport : null;
+        $report = $state === 'klaar' ? $this->finalReport() : null;
 
         if ($report !== null) {
             $this->texts = ['strengths' => (string) $report->strengths, 'opportunities' => (string) $report->opportunities, 'remarks' => array_replace($blank, $report->criterion_remarks ?? [])];
@@ -582,20 +656,21 @@ class Judging extends Page
     private function storeDraft(): void
     {
         $entry = $this->current();
+        $round = $this->round();
 
-        if ($entry === null || self::state($entry) !== 'open') {
+        if ($entry === null || $this->workState() !== 'open') {
             return;
         }
 
-        DB::transaction(function () use ($entry): void {
-            $draft = JudgingDraft::query()->where('entry_id', $entry->getKey())->lockForUpdate()->first();
+        DB::transaction(function () use ($entry, $round): void {
+            $draft = JudgingDraft::query()->where('entry_id', $entry->getKey())->where('round', $round)->lockForUpdate()->first();
             $cards = JudgingDraft::clean(array_replace_recursive($draft?->cards ?? [], $this->cards));
 
             if ($cards === [] && $draft === null) {
                 return;
             }
 
-            JudgingDraft::query()->updateOrCreate(['entry_id' => $entry->getKey()], [
+            JudgingDraft::query()->updateOrCreate(['entry_id' => $entry->getKey(), 'round' => $round], [
                 'cards' => $cards,
                 'tested_on' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->testedOn) === 1 ? $this->testedOn : null,
                 'updated_by' => auth()->id(),
@@ -611,10 +686,9 @@ class Judging extends Page
      */
     private function storeTexts(): void
     {
-        $entry = $this->current();
-        $report = $entry?->confidentialReport;
+        $report = $this->finalReport();
 
-        if ($entry === null || $report === null || self::state($entry) !== 'klaar' || ! $this->mayViewReports()) {
+        if ($report === null || $this->workState() !== 'klaar' || ! $this->mayViewReports()) {
             return;
         }
 

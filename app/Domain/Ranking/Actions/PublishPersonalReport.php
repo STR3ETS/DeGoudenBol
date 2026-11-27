@@ -25,7 +25,10 @@ final class PublishPersonalReport
     {
         $entry = $report->entry()->with('company')->firstOrFail();
 
-        if ($entry->linked_at === null) {
+        // Het hoofdproduct is gekoppeld zodra de uitslag definitief is; het naturel-rapport draagt zijn uitslag zelf.
+        $ready = $report->isPlain() ? $report->result_snapshot !== null : $entry->linked_at !== null;
+
+        if (! $ready) {
             throw new InvalidArgumentException('Het rapport kan pas vrij na een definitieve, gekoppelde uitslag.');
         }
 
@@ -40,7 +43,7 @@ final class PublishPersonalReport
         }
 
         foreach ($entry->company->owners() as $owner) {
-            $this->mail->send($owner, new ReportAvailableNotification($entry), "report:{$report->getKey()}:available");
+            $this->mail->send($owner, new ReportAvailableNotification($entry, $report->round), "report:{$report->getKey()}:available");
         }
 
         return $report;
