@@ -75,6 +75,7 @@ use App\Support\Mail\GoldenMail;
 use App\Support\Pdok\PdokLocatieserver;
 use App\Support\PublicCache;
 use Carbon\CarbonImmutable;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -186,10 +187,11 @@ class AppServiceProvider extends ServiceProvider
         ]);
         $this->app->terminating(fn () => PublicCache::purgeCdnIfDirty());
 
-        // Wachtwoordherstel voor deelnemers: eigen route en Nederlandse mail.
+        // Wachtwoordherstel: deelnemers krijgen de portaalroute, medewerkers de ondertekende link van de
+        // backoffice (zonder handtekening weigert dat scherm met "403 Invalid signature"). Eén Nederlandse mail.
         ResetPassword::createUrlUsing(fn (object $notifiable, string $token) => $notifiable instanceof ParticipantUser
             ? route('portaal.wachtwoord.herstellen', ['token' => $token, 'email' => $notifiable->getEmailForPasswordReset()])
-            : url("/admin/password-reset/reset?token={$token}&email=".urlencode($notifiable->getEmailForPasswordReset())));
+            : Filament::getPanel('admin')->getResetPasswordUrl($token, $notifiable));
         ResetPassword::toMailUsing(fn (object $notifiable, string $token) => (new GoldenMail)
             ->subject('Wachtwoord opnieuw instellen')
             ->greeting("Beste {$notifiable->name},")
