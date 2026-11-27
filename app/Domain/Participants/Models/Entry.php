@@ -16,6 +16,7 @@ use App\Domain\Participants\Enums\EntryRate;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Domain\Ranking\Models\Finalist;
+use App\Domain\Ranking\Models\JudgingDraft;
 use App\Domain\Ranking\Models\PublicationItem;
 use App\Models\User;
 use App\Support\Models\DomainModel;
@@ -179,6 +180,14 @@ class Entry extends DomainModel
     public function confidentialReport(): HasOne
     {
         return $this->hasOne(ConfidentialReport::class);
+    }
+
+    /**
+     * Wat op het scherm Keuring al is ingetypt maar nog niet definitief is.
+     */
+    public function judgingDraft(): HasOne
+    {
+        return $this->hasOne(JudgingDraft::class);
     }
 
     public function finalist(): HasOne

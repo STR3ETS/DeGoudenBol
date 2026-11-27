@@ -11,6 +11,7 @@ use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Filament\Resources\ConfidentialReports\ConfidentialReportResource;
 use App\Filament\Resources\Entries\EntryResource;
 use App\Filament\Resources\PressReleases\PressReleaseResource;
+use App\Filament\Support\EntryScoring;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Portal\PersonalReport;
@@ -96,6 +97,31 @@ class DocumentController extends Controller
                 $reports->count() === 1 => $reports->first()->entry->public_name,
                 default => $reports->count().' rapporten, één per pagina, op naam gesorteerd',
             },
+        ]);
+    }
+
+    /**
+     * Het rapport zoals het wordt, zolang de cijfers op het scherm Keuring nog concept zijn. Zonder naam
+     * van de bakker in de balk; alleen voor wie daar mag keuren.
+     */
+    public function conceptReport(Entry $entry, AuditLogger $audit): View|RedirectResponse
+    {
+        if ($redirect = $this->guard(EntryScoring::userMayJudge())) {
+            return $redirect;
+        }
+
+        $report = PersonalReport::concept($entry);
+
+        abort_if($report === null, 404, 'Nog niet alle cijfers zijn ingevuld.');
+
+        $audit->record('report.concept_viewed', null, ['entry_ids' => [$entry->getKey()]]);
+
+        return view('documents.report', [
+            'reports' => collect([$report]),
+            'title' => 'Conceptrapport',
+            'backUrl' => null,
+            'backLabel' => 'Terug',
+            'hint' => null,
         ]);
     }
 

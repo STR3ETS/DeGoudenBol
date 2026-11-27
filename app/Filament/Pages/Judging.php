@@ -10,6 +10,8 @@ use App\Domain\Intake\Data\IntakeData;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Ranking\Actions\PublishPersonalReport;
+use App\Domain\Ranking\Models\ConfidentialReport;
+use App\Domain\Ranking\Models\JudgingDraft;
 use App\Domain\Testing\Actions\FinalizeResult;
 use App\Domain\Testing\Actions\QueueSamplesForPanel;
 use App\Domain\Testing\Enums\SampleRound;
@@ -26,6 +28,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Session;
@@ -37,6 +40,10 @@ use Throwable;
  * bakkers met hun cijfer, rechts per bakker vier tabbladen: beoordelen, rapport, certificaat en e-mail.
  * Het scherm doet de bestaande stappen achter elkaar (ontvangen, nummeren, klaarzetten voor de jury,
  * kaarten invoeren, definitief maken, rapport vrijgeven); de regels daarvan blijven gelden.
+ *
+ * Wat hier wordt ingetypt, bewaart het scherm vanzelf als concept (verzoek Gill en Raphael, 27 nov
+ * 2026): aanpassen en wissen kan tot "Definitief maken". Pas dan ontstaan de scorekaarten, en die
+ * zijn onveranderlijk. De teksten op het rapport blijven daarna aan te passen.
  *
  * Wie hier keurt, ziet welke bakker bij welk testnummer hoort. Het scherm is er daarom alleen voor wie
  * de kluis mag inzien én scores mag invoeren; iedere inzage wordt vastgelegd. Namen staan standaard uit.
@@ -76,8 +83,17 @@ class Judging extends Page
 
     public string $testedOn = '';
 
-    /** @var array<int|string, array{scores?: array<string, mixed>, strengths?: ?string, opportunities?: ?string}> Ingevulde kaarten per uitserveerregel. */
+    /** Langste tekst die het scherm in een tekstvak van het rapport bewaart. */
+    private const int REPORT_TEXT_LENGTH = 2000;
+
+    /** @var array<string, array{scores?: array<string, mixed>, remarks?: array<string, mixed>, strengths?: ?string, opportunities?: ?string}> Het concept: ingevulde kaarten per jurycode. */
     public array $cards = [];
+
+    /** @var array{strengths: string, opportunities: string, remarks: array<string, mixed>} De teksten op het rapport, zodra het cijfer vastligt. */
+    public array $texts = ['strengths' => '', 'opportunities' => '', 'remarks' => []];
+
+    /** Tijdstip waarop het scherm voor het laatst iets bewaarde, om te laten zien dat opslaan vanzelf gaat. */
+    public string $savedAt = '';
 
     public static function canAccess(): bool
     {
@@ -94,18 +110,35 @@ class Judging extends Page
 
         if ($this->selected === null || $this->current() === null) {
             $this->selected = $this->rows[0]['ulid'] ?? null;
+            unset($this->current);
+        }
+
+        $this->loadWork();
+    }
+
+    /**
+     * Opslaan gaat vanzelf: iedere wijziging in een veld wordt meteen bewaard.
+     */
+    public function updated(string $property): void
+    {
+        if ($property === 'testedOn' || str_starts_with($property, 'cards.')) {
+            $this->storeDraft();
+        }
+
+        if (str_starts_with($property, 'texts.')) {
+            $this->storeTexts();
         }
     }
 
     public function getSubheading(): ?string
     {
-        return 'Per bakker: binnenmelden, cijfers invullen, rapport en certificaat maken en mailen.';
+        return 'Per bakker: binnenmelden, cijfers invullen, rapport en certificaat maken en mailen. Opslaan gaat vanzelf.';
     }
 
     /**
      * De bakkers van deze editie die betaald hebben, met waar ze staan in de keuring.
      *
-     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float}>
+     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int}>
      */
     #[Computed]
     public function rows(): array
@@ -116,19 +149,29 @@ class Judging extends Page
             return [];
         }
 
+        $criteria = $this->criteria();
+        $decimals = $edition->settings->roundingDecimals;
+
         $rows = Entry::query()
             ->where('edition_id', $edition->getKey())
             ->whereIn('status', [...self::waitingStatuses(), ...self::openStatuses(), ...self::doneStatuses()])
-            ->with(['province', 'publicationItems'])
+            ->with(['province', 'publicationItems', 'judgingDraft'])
             ->get()
-            ->map(fn (Entry $entry): array => [
-                'ulid' => $entry->ulid,
-                'code' => self::code($entry),
-                'name' => $entry->public_name,
-                'province' => (string) $entry->province?->name,
-                'state' => self::state($entry),
-                'grade' => self::grade($entry),
-            ]);
+            ->map(function (Entry $entry) use ($criteria, $decimals): array {
+                $state = self::state($entry);
+                $draft = $state === 'open' ? $entry->judgingDraft : null;
+
+                return [
+                    'ulid' => $entry->ulid,
+                    'code' => self::code($entry),
+                    'name' => $entry->public_name,
+                    'province' => (string) $entry->province?->name,
+                    'state' => $state,
+                    'grade' => self::grade($entry),
+                    'concept' => $draft?->grade($criteria, $decimals),
+                    'filled' => $draft?->filled($criteria) ?? 0,
+                ];
+            });
 
         $needle = mb_strtolower(trim($this->search));
 
@@ -137,7 +180,7 @@ class Judging extends Page
         }
 
         return ($this->sort === 'cijfer'
-            ? $rows->sortBy([['grade', 'desc'], ['code', 'asc']])
+            ? $rows->sortBy([fn (array $a, array $b): int => ($b['grade'] ?? $b['concept'] ?? -1) <=> ($a['grade'] ?? $a['concept'] ?? -1), ['code', 'asc']])
             : $rows->sortBy('code'))->values()->all();
     }
 
@@ -163,7 +206,7 @@ class Judging extends Page
         return Entry::query()
             ->where('edition_id', $edition->getKey())
             ->where('ulid', $this->selected)
-            ->with(['province', 'edition', 'company.primaryLocation', 'confidentialReport', 'publicationItems'])
+            ->with(['province', 'edition', 'company.primaryLocation', 'confidentialReport', 'publicationItems', 'judgingDraft'])
             ->first();
     }
 
@@ -238,11 +281,22 @@ class Judging extends Page
         return $entry !== null && DocumentController::hasCertificate($entry);
     }
 
+    /**
+     * Zijn in het concept alle cijfers ingevuld? Dan is er een conceptrapport en kan het definitief.
+     */
+    public function conceptReady(): bool
+    {
+        $entry = $this->current();
+
+        return $entry !== null && self::state($entry) === 'open' && ($entry->judgingDraft?->isComplete($this->criteria()) ?? false);
+    }
+
     public function select(string $ulid): void
     {
         $this->selected = $ulid;
         $this->tab = 'beoordelen';
         $this->forgetSelection();
+        $this->loadWork();
     }
 
     public function openTab(string $tab): void
@@ -304,47 +358,95 @@ class Judging extends Page
         }
 
         $this->forgetSelection();
+        $this->loadWork();
         unset($this->rows);
 
         Notification::make()->title('Binnen. Je kunt de cijfers nu invullen.')->success()->send();
     }
 
     /**
-     * Slaat de ingevulde kaarten op en maakt de uitslag definitief. Daarna ligt het cijfer vast en
-     * staat het rapport klaar.
+     * Wist alles wat voor deze bakker is ingetypt en nog niet definitief is.
      */
-    public function save(FinalizeResult $finalize): void
+    public function discardDraft(): void
     {
-        $sample = $this->sample();
+        $entry = $this->current();
 
-        if ($sample === null) {
-            Notification::make()->title('Geen open monster')->body('Meld de oliebollen eerst binnen.')->warning()->send();
-
+        if ($entry === null || self::state($entry) !== 'open') {
             return;
         }
 
+        $entry->judgingDraft()->delete();
+
+        $this->forgetSelection();
+        $this->loadWork();
+        unset($this->rows);
+
+        Notification::make()->title('De invoer is gewist.')->success()->send();
+    }
+
+    /**
+     * Maakt van het concept scorekaarten en legt de uitslag vast. Daarna zijn de cijfers niet meer aan
+     * te passen en staat het rapport klaar; de opmerkingen per onderdeel gaan mee naar het rapport.
+     */
+    public function makeFinal(FinalizeResult $finalize): bool
+    {
+        $entry = $this->current();
+        $sample = $this->sample();
+
+        if ($entry === null || $sample === null) {
+            Notification::make()->title('Geen open monster')->body('Meld de oliebollen eerst binnen.')->warning()->send();
+
+            return false;
+        }
+
         try {
-            if ($this->pending()->isNotEmpty()) {
-                ScoreEntry::save($sample, ['tested_on' => $this->testedOn, 'cards' => $this->cards], auth()->user());
+            $pending = $this->pending();
+
+            if ($pending->isNotEmpty()) {
+                $cards = $pending->mapWithKeys(fn (ServingAssignment $assignment): array => [$assignment->getKey() => $this->cards[$assignment->panelist->display_code] ?? []])->all();
+
+                ScoreEntry::save($sample, ['tested_on' => $this->testedOn, 'cards' => $cards], auth()->user());
             }
 
             $result = $finalize($sample->refresh(), auth()->user());
         } catch (InvalidArgumentException $exception) {
-            Notification::make()->title('Nog niet opgeslagen')->body($exception->getMessage())->warning()->send();
+            Notification::make()->title('Nog niet definitief')->body($exception->getMessage())->warning()->send();
 
-            return;
+            return false;
         } catch (Throwable $exception) {
             $this->forgetSelection();
             Notification::make()->title('Nog niet definitief')->body($exception->getMessage())->warning()->send();
 
-            return;
+            return false;
         }
 
+        $remarks = JudgingDraft::remarksFrom($this->cards);
+
+        if ($remarks !== []) {
+            ConfidentialReport::query()->where('entry_id', $entry->getKey())->first()?->forceFill(['criterion_remarks' => $remarks])->save();
+        }
+
+        $entry->judgingDraft()->delete();
+
         $this->forgetSelection();
+        $this->loadWork();
         unset($this->rows);
         $this->tab = 'rapport';
 
-        Notification::make()->title("Opgeslagen. Het cijfer is {$result->formattedTotal()}.")->success()->send();
+        Notification::make()->title("Definitief. Het cijfer is {$result->formattedTotal()}.")->success()->send();
+
+        return true;
+    }
+
+    /**
+     * In één keer: het cijfer vastleggen en het rapport naar de bakker mailen.
+     */
+    public function finalizeAndMail(FinalizeResult $finalize, PublishPersonalReport $publish): void
+    {
+        if ($this->makeFinal($finalize)) {
+            $this->tab = 'mail';
+            $this->mailReport($publish);
+        }
     }
 
     /**
@@ -433,7 +535,111 @@ class Judging extends Page
 
     private function forgetSelection(): void
     {
-        $this->cards = [];
         unset($this->current, $this->sample, $this->pending, $this->report);
+    }
+
+    /**
+     * Zet voor de gekozen bakker klaar wat er al is: het concept zolang het cijfer open staat, de
+     * teksten van het rapport zodra het vastligt.
+     */
+    private function loadWork(): void
+    {
+        $this->cards = [];
+        $this->texts = ['strengths' => '', 'opportunities' => '', 'remarks' => []];
+        $this->testedOn = DutchTime::display(now())->toDateString();
+        $this->savedAt = '';
+
+        $entry = $this->current();
+
+        if ($entry === null) {
+            return;
+        }
+
+        // Alle velden staan vooraf klaar, ook de lege: een lege lijst komt in de browser als lijst aan en
+        // kan dan geen veld op naam bewaren.
+        $blank = array_fill_keys(array_column($this->criteria(), 'code'), '');
+
+        if (self::state($entry) === 'open') {
+            $draft = $entry->judgingDraft;
+            $card = ['scores' => $blank, 'remarks' => $blank, 'strengths' => '', 'opportunities' => ''];
+            $cards = $this->pending()->mapWithKeys(fn (ServingAssignment $assignment): array => [$assignment->panelist->display_code => $card])->all();
+
+            $this->cards = array_replace_recursive($cards, $draft?->cards ?? []);
+            $this->testedOn = $draft?->tested_on?->toDateString() ?? $this->testedOn;
+        }
+
+        $report = self::state($entry) === 'klaar' ? $entry->confidentialReport : null;
+
+        if ($report !== null) {
+            $this->texts = ['strengths' => (string) $report->strengths, 'opportunities' => (string) $report->opportunities, 'remarks' => array_replace($blank, $report->criterion_remarks ?? [])];
+        }
+    }
+
+    /**
+     * Bewaart het concept. Velden die het scherm meestuurt gaan over de bewaarde heen; een veld dat
+     * een ouder verzoek niet kent blijft staan, zodat twee verzoeken vlak na elkaar niets wegvegen.
+     */
+    private function storeDraft(): void
+    {
+        $entry = $this->current();
+
+        if ($entry === null || self::state($entry) !== 'open') {
+            return;
+        }
+
+        DB::transaction(function () use ($entry): void {
+            $draft = JudgingDraft::query()->where('entry_id', $entry->getKey())->lockForUpdate()->first();
+            $cards = JudgingDraft::clean(array_replace_recursive($draft?->cards ?? [], $this->cards));
+
+            if ($cards === [] && $draft === null) {
+                return;
+            }
+
+            JudgingDraft::query()->updateOrCreate(['entry_id' => $entry->getKey()], [
+                'cards' => $cards,
+                'tested_on' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->testedOn) === 1 ? $this->testedOn : null,
+                'updated_by' => auth()->id(),
+            ]);
+        });
+
+        $this->markSaved();
+        unset($this->current, $this->rows);
+    }
+
+    /**
+     * Bewaart de teksten op het rapport. De cijfers liggen dan al vast; die raakt dit niet.
+     */
+    private function storeTexts(): void
+    {
+        $entry = $this->current();
+        $report = $entry?->confidentialReport;
+
+        if ($entry === null || $report === null || self::state($entry) !== 'klaar' || ! $this->mayViewReports()) {
+            return;
+        }
+
+        $remarks = JudgingDraft::remarksFrom(['rapport' => ['remarks' => $this->texts['remarks'] ?? []]]);
+
+        $report->forceFill([
+            'strengths' => self::reportText($this->texts['strengths'] ?? null),
+            'opportunities' => self::reportText($this->texts['opportunities'] ?? null),
+            'criterion_remarks' => $remarks === [] ? null : $remarks,
+            'edited_by' => auth()->id(),
+        ])->save();
+
+        $this->markSaved();
+        unset($this->report);
+    }
+
+    private static function reportText(mixed $value): ?string
+    {
+        $text = is_scalar($value) ? mb_substr(trim((string) $value), 0, self::REPORT_TEXT_LENGTH) : '';
+
+        return $text === '' ? null : $text;
+    }
+
+    private function markSaved(): void
+    {
+        $this->savedAt = DutchTime::display(now())->format('H:i');
     }
 }

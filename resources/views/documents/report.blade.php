@@ -31,6 +31,8 @@
             .rap__rij--kop { border-top: 0; background: #efe6d3; padding-top: 2.6mm; padding-bottom: 2.6mm; }
             .rap__rij--kop span { font-size: 7.5pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
             .rap__rij--totaal { background: #fbf6ea; font-weight: 800; }
+            .rap__tabel--opm .rap__rij { grid-template-columns: 1.35fr 1.15fr .8fr 1.7fr; }
+            .rap__opm { font-size: 8pt; line-height: 1.3; color: #5c4d3c; }
             .rap__naam { font-weight: 700; }
             .rap__gewicht { display: flex; align-items: center; gap: 2.5mm; font-size: 11.5pt; font-weight: 600; }
             .rap__staaf { height: 2.4mm; border-radius: 2mm; }
@@ -57,13 +59,16 @@
             $maximum = (int) collect($report->criteria)->sum('max');
             $grootste = max(1, (int) collect($report->criteria)->max('max'));
             $aantal = count($report->criteria);
+            $opmerkingen = $report->hasRemarks();
         @endphp
         <article class="vel">
             <div class="vel__cirkel" style="width: 150mm; height: 150mm; top: -72mm; right: -52mm;"></div>
             <div class="kader"><div class="kader__binnen rap">
-                @unless ($text->isPublished())
+                @if ($report->concept)
+                    <div class="rap__concept">Concept · de cijfers zijn nog niet definitief</div>
+                @elseif (! $text->isPublished())
                     <div class="rap__concept">Concept · nog niet vrijgegeven aan de deelnemer</div>
-                @endunless
+                @endif
                 <header class="rap__kop">
                     <div class="merk">
                         <div class="merk__beeld"><img src="{{ $beeld }}" alt=""></div>
@@ -76,7 +81,7 @@
                     <div>
                         <div class="label">Het {{ $maximum }}-puntenmodel</div>
                         <h1 class="rap__titel kop-font">{{ $telwoorden[$aantal] ?? $aantal.' onderdelen' }}, <em>{{ $maximum === 100 ? 'honderd punten' : $maximum.' punten' }}</em></h1>
-                        <p class="rap__sub">Blind beoordeeld.@if ($maximum === 100) Het totaal gedeeld door 10 is het rapportcijfer.@endif @if ($report->cardCount) Gemiddelde van {{ $report->cardCount }} geldige scorekaarten.@endif</p>
+                        <p class="rap__sub">Blind beoordeeld.@if ($maximum === 100) Het totaal gedeeld door 10 is het rapportcijfer.@endif @if ($report->cardCount > 1) Gemiddelde van {{ $report->cardCount }} geldige scorekaarten.@endif</p>
                     </div>
                     <div class="rap__cijfer">
                         <span class="label">Rapportcijfer</span>
@@ -92,19 +97,21 @@
                     <div><div class="rap__waarde">{{ $text->tested_on ? DutchTime::format($text->tested_on, 'D MMMM YYYY') : '–' }}</div><span class="label">Datum</span></div>
                 </div>
 
-                <div class="rap__tabel">
-                    <div class="rap__rij rap__rij--kop"><span>Onderdeel</span><span>Gewicht</span><span>Score</span></div>
+                <div class="rap__tabel {{ $opmerkingen ? 'rap__tabel--opm' : '' }}">
+                    <div class="rap__rij rap__rij--kop"><span>Onderdeel</span><span>Gewicht</span><span>Score</span>@if ($opmerkingen)<span>Opmerking</span>@endif</div>
                     @foreach ($report->criteria as $index => $criterion)
                         <div class="rap__rij">
                             <span class="rap__naam">{{ $criterion['name'] }}</span>
                             <span class="rap__gewicht kop-font"><span class="rap__staaf" style="width: {{ round($criterion['max'] / $grootste * 30, 1) }}mm; background: {{ $kleuren[min($index, count($kleuren) - 1)] }};"></span>{{ $criterion['max'] }}</span>
                             <span class="rap__score kop-font">{{ PersonalReport::number($criterion['score']) }} <small>van {{ $criterion['max'] }}</small></span>
+                            @if ($opmerkingen)<span class="rap__opm">{{ $criterion['remark'] }}</span>@endif
                         </div>
                     @endforeach
                     <div class="rap__rij rap__rij--totaal">
                         <span>Totaal</span>
                         <span class="rap__gewicht kop-font">{{ $maximum }}</span>
                         <span class="rap__score kop-font">{{ PersonalReport::number($report->totalPoints) }} <small>van {{ $maximum }}</small></span>
+                        @if ($opmerkingen)<span></span>@endif
                     </div>
                 </div>
 

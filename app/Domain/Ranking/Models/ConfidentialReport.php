@@ -17,8 +17,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Staat los van de landelijke ranking, die pas op de publicatiedatum openbaar wordt.
  *
  * @property ReportStatus $status
+ * @property array<string, string>|null $criterion_remarks Korte opmerking per onderdeel, per criteriumcode.
  */
-#[Fillable(['entry_id', 'strengths', 'opportunities', 'general_impression', 'course_suggestion', 'tested_on', 'due_at', 'status', 'edited_by', 'published_at'])]
+#[Fillable(['entry_id', 'strengths', 'opportunities', 'criterion_remarks', 'general_impression', 'course_suggestion', 'tested_on', 'due_at', 'status', 'edited_by', 'published_at'])]
 class ConfidentialReport extends DomainModel
 {
     /**
@@ -28,6 +29,7 @@ class ConfidentialReport extends DomainModel
     {
         return [
             'status' => ReportStatus::class,
+            'criterion_remarks' => 'array',
             'tested_on' => 'immutable_date',
             'due_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
