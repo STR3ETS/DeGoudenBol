@@ -82,6 +82,7 @@ class LocalTestChainSeeder extends Seeder
             ->where('edition_id', $edition->getKey())
             ->whereIn('status', [EntryStatus::Registered, EntryStatus::Scheduled])
             ->whereHas('company', fn ($query) => $query->where('name', 'like', '[DEMO]%'))
+            ->with(['edition', 'deliverySlot'])
             ->get();
 
         if ($entries->isEmpty() || $intake === null) {
