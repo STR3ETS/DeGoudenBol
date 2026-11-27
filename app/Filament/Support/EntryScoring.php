@@ -122,7 +122,7 @@ final class EntryScoring
     /**
      * Wie zowel de kluis mag inzien als scores mag invoeren.
      */
-    private static function userMayJudge(): bool
+    public static function userMayJudge(): bool
     {
         $user = auth()->user();
 

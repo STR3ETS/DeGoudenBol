@@ -49,9 +49,13 @@ class DocumentController extends Controller
         return view('documents.certificate', [
             'entries' => $entries,
             'title' => $entries->count() === 1 ? 'Certificaat '.$entries->first()->public_name : 'Certificaten van deelname',
-            'backUrl' => EntryResource::getUrl('index'),
+            'backUrl' => $this->embedded($request) ? null : EntryResource::getUrl('index'),
             'backLabel' => 'Terug naar de inschrijvingen',
-            'hint' => $entries->count() === 1 ? $entries->first()->public_name : $entries->count().' certificaten, één per pagina',
+            'hint' => match (true) {
+                $this->embedded($request) => null,
+                $entries->count() === 1 => $entries->first()->public_name,
+                default => $entries->count().' certificaten, één per pagina',
+            },
         ]);
     }
 
@@ -80,10 +84,18 @@ class DocumentController extends Controller
 
         return view('documents.report', [
             'reports' => $reports,
-            'title' => $reports->count() === 1 ? 'Rapport '.$reports->first()->entry->public_name : 'Rapporten',
-            'backUrl' => ConfidentialReportResource::getUrl('index'),
+            'title' => match (true) {
+                $this->embedded($request) => 'Rapport',
+                $reports->count() === 1 => 'Rapport '.$reports->first()->entry->public_name,
+                default => 'Rapporten',
+            },
+            'backUrl' => $this->embedded($request) ? null : ConfidentialReportResource::getUrl('index'),
             'backLabel' => 'Terug naar de rapporten',
-            'hint' => $reports->count() === 1 ? $reports->first()->entry->public_name : $reports->count().' rapporten, één per pagina, op naam gesorteerd',
+            'hint' => match (true) {
+                $this->embedded($request) => null,
+                $reports->count() === 1 => $reports->first()->entry->public_name,
+                default => $reports->count().' rapporten, één per pagina, op naam gesorteerd',
+            },
         ]);
     }
 
@@ -110,6 +122,15 @@ class DocumentController extends Controller
     public static function hasCertificate(Entry $entry): bool
     {
         return $entry->status->occupiesPlace() && $entry->status !== EntryStatus::PendingPayment;
+    }
+
+    /**
+     * Het document staat in het scherm Keuring: geen teruglink en geen naam van de bakker in de balk
+     * erboven, zodat "blind keuren" ook hier klopt.
+     */
+    private function embedded(Request $request): bool
+    {
+        return $request->boolean('ingesloten');
     }
 
     /**
