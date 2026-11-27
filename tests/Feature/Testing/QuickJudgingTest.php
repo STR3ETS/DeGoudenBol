@@ -12,6 +12,8 @@ use App\Domain\Participants\Models\DeliverySlot;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Enums\StaffRole;
 use App\Domain\Ranking\Models\ConfidentialReport;
+use App\Domain\Ranking\Notifications\ReportAvailableNotification;
+use App\Domain\Testing\Actions\FinalizeResult;
 use App\Domain\Testing\Actions\QueueSamplesForPanel;
 use App\Domain\Testing\Enums\SampleStatus;
 use App\Domain\Testing\Enums\ScorecardSource;
@@ -24,7 +26,9 @@ use App\Domain\Testing\Models\ServingAssignment;
 use App\Domain\Testing\Models\TestSession;
 use App\Domain\Vault\Models\VaultAccessLog;
 use App\Filament\Pages\Intake;
+use App\Filament\Resources\Entries\Pages\ManageEntries;
 use App\Filament\Resources\Samples\Pages\ListSamples;
+use App\Filament\Support\EntryScoring;
 use App\Filament\Support\ScoreEntry;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -267,6 +271,152 @@ class QuickJudgingTest extends TestCase
             ->set('activeTab', 'alle')
             ->assertTableActionHidden('enterScores', $sample)
             ->assertTableBulkActionHidden('finalize');
+    }
+
+    #[Test]
+    public function scores_are_entered_and_finalised_from_the_entries_list_by_baker_name(): void
+    {
+        // Verzoek Bennie 27 nov 2026: werken op de naam van de bakker, vanaf de lijst met inschrijvingen.
+        $this->configure(['min_valid_cards' => 1]);
+        $sample = $this->receive();
+        $this->panelists(1);
+        $operator = $this->operator();
+        $assignment = ScoreEntry::pending($sample)->sole();
+        $reads = VaultAccessLog::query()->count();
+
+        $list = Livewire::actingAs($operator)
+            ->test(ManageEntries::class)
+            ->assertCanSeeTableRecords([$this->entry])
+            ->assertTableColumnStateSet('keuring', 'Keuren', $this->entry);
+
+        // De lijst tonen is geen inzage in de kluis; het invoeren wel.
+        $this->assertSame($reads, VaultAccessLog::query()->count());
+
+        $list->callTableAction('judgeEntry', $this->entry, data: [
+            'tested_on' => now()->toDateString(),
+            'cards' => [$assignment->getKey() => ['scores' => $this->scores(), 'strengths' => 'Mooie korst', 'opportunities' => null]],
+            'finalize' => true,
+        ])->assertHasNoTableActionErrors();
+
+        $this->assertSame($sample->getKey(), Scorecard::query()->sole()->sample_id);
+        $this->assertGreaterThan(0, VaultAccessLog::query()->where('reason', EntryScoring::VAULT_REASON)->where('actor', $operator->email)->count());
+        $this->assertTrue($sample->refresh()->result->isFinal());
+        $this->assertSame(EntryStatus::Linked, $this->entry->refresh()->status);
+    }
+
+    #[Test]
+    public function cards_entered_earlier_are_finalised_from_the_entries_list_without_new_cards(): void
+    {
+        $this->configure(['min_valid_cards' => 1]);
+        $sample = $this->receive();
+        $this->panelists(1);
+        $assignment = ScoreEntry::pending($sample)->sole();
+        $list = Livewire::actingAs($this->operator())->test(ManageEntries::class);
+
+        $list->callTableAction('judgeEntry', $this->entry, data: [
+            'tested_on' => now()->toDateString(),
+            'cards' => [$assignment->getKey() => ['scores' => $this->scores(), 'strengths' => null, 'opportunities' => null]],
+        ]);
+
+        // Alleen opslaan maakt niets definitief.
+        $this->assertFalse($sample->refresh()->result->isFinal());
+
+        $list->callTableAction('judgeEntry', $this->entry, data: ['tested_on' => now()->toDateString(), 'finalize' => true]);
+
+        $this->assertTrue($sample->refresh()->result->isFinal());
+        $this->assertSame(1, Scorecard::query()->count());
+    }
+
+    #[Test]
+    public function finalising_from_the_entries_list_waits_for_enough_cards(): void
+    {
+        $sample = $this->receive();
+        $this->panelists(3);
+
+        Livewire::actingAs($this->operator())
+            ->test(ManageEntries::class)
+            ->callTableAction('judgeEntry', $this->entry, data: ['tested_on' => now()->toDateString(), 'finalize' => true])
+            ->assertNotified('Nog niet definitief');
+
+        $this->assertNotSame(SampleStatus::Final, $sample->refresh()->status);
+        $this->assertSame(EntryStatus::Numbered, $this->entry->refresh()->status);
+    }
+
+    #[Test]
+    public function the_entries_list_offers_scoring_only_to_staff_with_vault_access_and_score_review(): void
+    {
+        $this->receive();
+        $this->panelists(1);
+
+        // Scorecontrole zonder toegang tot de kluis ziet geen namen bij scores, ook niet als beheerder.
+        $adminReviewer = User::factory()->create();
+        $adminReviewer->assignRole(StaffRole::Admin->value, StaffRole::Reviewer->value);
+
+        foreach ([$adminReviewer, $this->intake] as $user) {
+            Livewire::actingAs($user)
+                ->test(ManageEntries::class)
+                ->assertTableActionHidden('judgeEntry', $this->entry);
+        }
+
+        $this->assertSame(0, VaultAccessLog::query()->where('reason', EntryScoring::VAULT_REASON)->count());
+    }
+
+    #[Test]
+    public function the_entries_list_offers_scoring_only_once_the_sample_has_a_number(): void
+    {
+        $this->panelists(1);
+
+        Livewire::actingAs($this->operator())
+            ->test(ManageEntries::class)
+            ->assertTableActionHidden('judgeEntry', $this->entry)
+            ->assertTableColumnStateNotSet('keuring', 'Keuren', $this->entry);
+    }
+
+    #[Test]
+    public function the_report_is_opened_and_mailed_to_the_baker_from_the_entries_list(): void
+    {
+        Notification::fake();
+        $this->configure(['min_valid_cards' => 1]);
+        $sample = $this->receive();
+        $this->panelists(1);
+        $operator = $this->operator();
+        $assignment = ScoreEntry::pending($sample)->sole();
+        ScoreEntry::save($sample, ['tested_on' => now()->toDateString(), 'cards' => [$assignment->getKey() => ['scores' => $this->scores(), 'strengths' => 'Mooie korst', 'opportunities' => null]]], $operator);
+
+        // Zonder definitieve uitslag is er nog geen rapport om te openen of te mailen.
+        Livewire::actingAs($operator)
+            ->test(ManageEntries::class)
+            ->assertTableColumnStateNotSet('rapport', 'Pdf of printen', $this->entry)
+            ->assertTableActionHidden('mailEntryReport', $this->entry);
+
+        app(FinalizeResult::class)($sample->refresh(), $operator);
+        $report = ConfidentialReport::query()->sole();
+
+        Livewire::actingAs($operator)
+            ->test(ManageEntries::class)
+            ->assertTableColumnStateSet('rapport', 'Pdf of printen', $this->entry)
+            ->assertTableColumnStateSet('rapport_mail', 'Rapport mailen', $this->entry)
+            ->callTableAction('mailEntryReport', $this->entry)
+            ->assertNotified('Rapport vrijgegeven en gemaild');
+
+        $this->assertTrue($report->refresh()->isPublished());
+        Notification::assertSentTimes(ReportAvailableNotification::class, 1);
+
+        // Eenmaal gemaild is de knop weg; de kolom toont wanneer.
+        Livewire::actingAs($operator)
+            ->test(ManageEntries::class)
+            ->assertTableActionHidden('mailEntryReport', $this->entry);
+    }
+
+    /**
+     * Medewerker die de kluis mag inzien (ontvangst) én scores mag invoeren (scorecontrole).
+     */
+    private function operator(): User
+    {
+        $operator = User::factory()->create();
+        $operator->assignRole(StaffRole::Intake->value, StaffRole::Reviewer->value);
+
+        return $operator;
     }
 
     /**

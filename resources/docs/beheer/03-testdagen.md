@@ -26,6 +26,10 @@ Kies bij "Verwacht" de ophaaldag van toen en zet het vinkje "Mail de bakker dat 
 
 Bij Testdagen > Scorecontrole, tabblad "Nog geen kaarten": klik bij het testnummer op "Scores invoeren". Je ziet per jurylid (P01, P02, ...) de acht onderdelen met sterke punten en verbeterpunten. Vul "Gekeurd op" in met de dag waarop geproefd is; die datum komt op het rapport. Een kaart die je leeg laat, slaan we over en kun je later nog invoeren; een half ingevulde kaart houdt het opslaan tegen. Opgeslagen kaarten liggen vast: een fout herstel je met "Corrigeren" op de pagina van het monster, en een tweede persoon van Scorecontrole keurt die correctie goed. Wie welk nummer heeft (P01 enzovoort) zie je bij Testdagen > Panelleden.
 
+## Kan ik de scores ook invullen bij de inschrijvingen, op de naam van de bakker?
+
+Ja. Op Bakkers > Inschrijvingen staan naast de status drie kolommen. "Keuren" verschijnt zodra de oliebollen binnen zijn en een testnummer hebben: je vult per jurylid de kaart in en vinkt "Uitslag direct definitief maken" aan als alle kaarten erin staan. Daarna staat er bij "Rapport" de knop "Pdf of printen" (opent het rapport; printen of opslaan als pdf doe je daar) en bij "Naar bakker" de knop "Rapport mailen": de bakker krijgt één mail met de link naar zijn rapport. "Keuren" zie je alleen als je zowel Ontvangst & registratie als Scorecontrole bent, omdat je dan de naam bij het testnummer ziet; iedere keer dat je het venster opent wordt die inzage vastgelegd. Een jurylid krijgt de knop nooit: een panellid mag geen Ontvangst zijn. De twee rapportkolommen ziet ook Communicatie, Scorecontrole, Publicatie en de beheerder.
+
 ## Hoe neem ik oliebollen in ontvangst?
 
 Op Testdagen > Ontvangst en registratie. Scan de QR-code van het aanleverbewijs of typ de aanlevercode (vorm XXXX-XXXX). Vul het aantal stuks, de temperatuur en een foto in, eventueel een opmerking. Zet "Direct testnummer toekennen en etiket klaarzetten" aan als je dezelfde persoon bent die registreert. Vanaf dit moment loopt de versheidsklok: het panel moet binnen het versheidsvenster (standaard drie uur) proeven.

@@ -184,9 +184,18 @@ final class VaultService
             throw new VaultAccessDeniedException('Alleen medewerkers met de juiste rol mogen de kluis raadplegen.');
         }
 
-        if (! $user->hasAnyRole([StaffRole::Intake->value, StaffRole::Publisher->value])) {
+        if (! $this->allowsUser($user)) {
             throw new VaultAccessDeniedException('Deze rol heeft geen toegang tot de kluis.');
         }
+    }
+
+    /**
+     * Mag deze medewerker de koppeling tussen testnummer en deelnemer inzien? Alleen ontvangst en
+     * publicatie; een scherm gebruikt dit om een knop te tonen, de inzage zelf wordt altijd gelogd.
+     */
+    public function allowsUser(User $user): bool
+    {
+        return $user->hasAnyRole([StaffRole::Intake->value, StaffRole::Publisher->value]);
     }
 
     private function log(string $action, string $reason, ?int $sampleId, ?string $entryLookup): void

@@ -14,6 +14,7 @@ use App\Domain\Platform\Enums\StaffRole;
 use App\Domain\Platform\Services\AuditLogger;
 use App\Filament\Concerns\RestrictsToRoles;
 use App\Filament\Resources\Entries\Pages\ManageEntries;
+use App\Filament\Support\EntryScoring;
 use App\Filament\Support\PaymentLinkActions;
 use App\Filament\Support\ViewPortalAction;
 use App\Http\Controllers\Admin\DocumentController;
@@ -165,13 +166,14 @@ class EntryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['company.users', 'company.primaryLocation', 'province', 'package', 'order.invoice', 'edition', 'pickupRequest']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['company.users', 'company.primaryLocation', 'province', 'package', 'order.invoice', 'edition', 'pickupRequest', 'confidentialReport']))
             ->defaultSort('registered_at', 'desc')
             ->columns([
                 TextColumn::make('public_name')->label('Naam')->searchable()->sortable(),
                 TextColumn::make('company.name')->label('Bedrijf')->searchable()->toggleable(),
                 TextColumn::make('province.name')->label('Provincie')->sortable(),
                 TextColumn::make('status')->label('Status')->badge(),
+                ...EntryScoring::columns(),
                 TextColumn::make('rate')->label('Tarief')->badge(),
                 IconColumn::make('plain_addon')->label('Naturel')->boolean()->tooltip('Extra test naturel oliebol')->toggleable(),
                 IconColumn::make('video_addon')->label('Filmpje')->boolean()->tooltip('Filmpje besteld, te maken bij het ophalen')->toggleable(),
