@@ -14,6 +14,18 @@ Bij Testdagen > Aanleverslots: kies de testlocatie, de dag, begin- en eindtijd e
 
 Testdagen > Testdag (`/admin/testdag`) is het scherm voor de dag zelf: kerncijfers, een tijdlijn met de aanleverslots en de sessies, per sessie de volgende stap als knop (schema genereren, starten, afsluiten), de versheidsklokken en de leveringen per slot. Het scherm ververst elke minuut. Met de pijlen bovenin kijk je naar een andere dag.
 
+## Wat is de snelste manier om te keuren?
+
+Drie stappen. 1. Ontvangst: open Testdagen > Ontvangst & registratie, kies onderaan bij "Verwacht" de ophaaldag en klik op "Binnen" per bakker of op "Alles binnen". Ieder monster krijgt direct een testnummer en staat klaar voor de jury; plannen van een testsessie hoeft niet. 2. Scores: de juryleden vullen hun kaart zelf in via de panel-app (`/panel/inloggen`, op telefoon of laptop), of je typt hun kaarten in bij Testdagen > Scorecontrole met de knop "Scores invoeren". 3. Definitief: vink bij Scorecontrole de complete monsters aan en kies "Definitief maken". Het conceptrapport staat daarna bij Uitslag > Persoonlijke rapporten. Eenmalig vooraf: maak de juryleden aan bij Testdagen > Panelleden en geef wie ontvangt de rol "Ontvangst & registratie" en wie de scores invoert of definitief maakt de rol "Scorecontrole".
+
+## Hoe boek ik oliebollen in die al eerder zijn opgehaald?
+
+Kies bij "Verwacht" de ophaaldag van toen en zet het vinkje "Mail de bakker dat de oliebollen vandaag binnen zijn" uit; bij een eerdere dag staat het al uit. De bakker krijgt dan geen bericht. Klik op "Binnen" of "Alles binnen". De testnummers staan daarna in de lijst; neem ze over op je notities. Later terugzien kan met "Testnummers tonen"; iedere inzage wordt vastgelegd.
+
+## Hoe voer ik de scores van de jury in?
+
+Bij Testdagen > Scorecontrole, tabblad "Nog geen kaarten": klik bij het testnummer op "Scores invoeren". Je ziet per jurylid (P01, P02, ...) de acht onderdelen met sterke punten en verbeterpunten. Vul "Gekeurd op" in met de dag waarop geproefd is; die datum komt op het rapport. Een kaart die je leeg laat, slaan we over en kun je later nog invoeren; een half ingevulde kaart houdt het opslaan tegen. Opgeslagen kaarten liggen vast: een fout herstel je met "Corrigeren" op de pagina van het monster, en een tweede persoon van Scorecontrole keurt die correctie goed. Wie welk nummer heeft (P01 enzovoort) zie je bij Testdagen > Panelleden.
+
 ## Hoe neem ik oliebollen in ontvangst?
 
 Op Testdagen > Ontvangst en registratie. Scan de QR-code van het aanleverbewijs of typ de aanlevercode (vorm XXXX-XXXX). Vul het aantal stuks, de temperatuur en een foto in, eventueel een opmerking. Zet "Direct testnummer toekennen en etiket klaarzetten" aan als je dezelfde persoon bent die registreert. Vanaf dit moment loopt de versheidsklok: het panel moet binnen het versheidsvenster (standaard drie uur) proeven.
@@ -36,7 +48,7 @@ Panelleden loggen in op `/panel/inloggen` met hun e-mailadres en wachtwoord (acc
 
 ## Een panellid heeft een papieren kaart ingevuld. Hoe voer ik die in?
 
-Alleen als noodroute. Open de sessie en kies "Papieren kaart invoeren". Twee verschillende medewerkers voeren dezelfde kaart onafhankelijk in; alleen als beide invoeren gelijk zijn, telt de kaart mee.
+Open het monster bij Testdagen > Scorecontrole en kies "Scores invoeren". Twee verschillende medewerkers voeren dezelfde kaart onafhankelijk in; alleen als beide invoeren gelijk zijn, telt de kaart mee.
 
 ## Hoe maak ik een panellid aan?
 

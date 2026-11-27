@@ -79,6 +79,83 @@
         </div>
     </div>
 
+    {{-- Ontvangst zonder scannen (verzoek Gill 27 nov 2026): de bakkers van een ophaaldag in één lijst. --}}
+    @php
+        $rows = $this->expected;
+        $open = count(array_filter($rows, fn (array $row) => $row['receivable']));
+    @endphp
+    <div class="dgb-dash">
+        <div class="dgb-card overflow-hidden">
+            <div class="dgb-card-head">
+                <span class="dgb-icoon bg-espresso text-goud"><x-filament::icon icon="heroicon-o-clipboard-document-list" class="h-4 w-4" /></span>
+                <div class="min-w-0 flex-1">
+                    <p class="dgb-card-title">Verwacht</p>
+                    <p class="dgb-card-sub">Zonder scannen: klik op Binnen bij wat er is. Ieder monster krijgt direct een testnummer.</p>
+                </div>
+            </div>
+            <div class="px-5 pb-5">
+                <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
+                    <label class="grid gap-1 text-[0.72rem] font-bold tracking-[0.04em] text-gedempt uppercase">
+                        Lijst
+                        <select wire:model.live="day" class="min-w-[16rem] rounded-xl border border-espresso/15 bg-white px-3 py-2 text-[0.85rem] font-normal tracking-normal text-espresso normal-case">
+                            @foreach ($this->dayOptions() as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-2 pb-2 text-[0.82rem] text-espresso">
+                        <input type="checkbox" wire:model="notifyBakers" class="h-4 w-4 accent-goud">
+                        <span>Mail de bakker dat de oliebollen vandaag binnen zijn</span>
+                    </label>
+                    <div class="ml-auto flex flex-wrap gap-2 pb-1">
+                        <button type="button" class="dgb-chip" wire:click="revealNumbers" wire:confirm="De testnummers van deze lijst tonen? Iedere inzage wordt vastgelegd." wire:loading.attr="disabled">Testnummers tonen</button>
+                        <button type="button" class="dgb-chip dgb-chip--goud {{ $open === 0 ? 'pointer-events-none opacity-40' : '' }}" wire:click="quickReceiveAll" wire:confirm="Alle {{ $open }} bakkers in deze lijst als ontvangen registreren?" wire:loading.attr="disabled" @disabled($open === 0)>Alles binnen</button>
+                    </div>
+                </div>
+
+                @if ($rows === [])
+                    <div class="dgb-empty mt-5">
+                        <p class="text-[0.85rem] font-bold text-espresso">Niemand in deze lijst</p>
+                        <p class="text-[0.75rem] text-gedempt">Kies hierboven een andere lijst.</p>
+                    </div>
+                @else
+                    <div class="mt-5 overflow-x-auto">
+                        <table class="w-full text-left text-[0.82rem]">
+                            <thead>
+                                <tr class="border-b border-espresso/10 text-[0.68rem] tracking-[0.08em] text-gedempt uppercase">
+                                    <th class="py-2 pr-3 font-bold">Bakker</th>
+                                    <th class="py-2 pr-3 font-bold">Provincie</th>
+                                    <th class="py-2 pr-3 font-bold">Deelnemercode</th>
+                                    <th class="py-2 pr-3 font-bold">Status</th>
+                                    <th class="py-2 pr-3 font-bold">Testnummer</th>
+                                    <th class="py-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($rows as $row)
+                                    <tr class="border-b border-espresso/5" wire:key="verwacht-{{ $row['ulid'] }}">
+                                        <td class="py-2.5 pr-3 font-bold text-espresso">{{ $row['name'] }}</td>
+                                        <td class="py-2.5 pr-3 text-gedempt">{{ $row['province'] }}</td>
+                                        <td class="py-2.5 pr-3 tabular-nums">{{ $row['code'] ?? '–' }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <span class="dgb-pill {{ $row['receivable'] ? 'bg-status-waarschuwing-bg text-status-waarschuwing' : 'bg-status-succes-bg text-status-succes' }}">{{ $row['receivable'] ? 'Nog niet binnen' : $row['status'] }}</span>
+                                        </td>
+                                        <td class="py-2.5 pr-3 font-kop text-[1.05rem] font-bold tabular-nums text-espresso">{{ $row['number'] ?? '–' }}</td>
+                                        <td class="py-2.5 text-right whitespace-nowrap">
+                                            @if ($row['receivable'])
+                                                <button type="button" class="dgb-link" wire:click="quickReceive('{{ $row['ulid'] }}')" wire:loading.attr="disabled">Binnen</button>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+
     <script>
         (() => {
             const button = document.querySelector('[data-intake-scan]');

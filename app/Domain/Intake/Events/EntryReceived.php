@@ -13,5 +13,8 @@ class EntryReceived
 {
     use Dispatchable;
 
-    public function __construct(public readonly Entry $entry) {}
+    /**
+     * @param  bool  $notify  Stuur de bakker het bericht "ontvangen, keuring gestart". Uit bij ontvangst die achteraf wordt geregistreerd.
+     */
+    public function __construct(public readonly Entry $entry, public readonly bool $notify = true) {}
 }

@@ -166,6 +166,13 @@
             @endif
         </div>
 
+        @if (! $hasPanel && ! $result?->isFinal())
+            <div class="dgb-card p-5">
+                <p class="dgb-card-title mb-1">Er zijn nog geen juryleden</p>
+                <p class="text-[0.82rem] text-gedempt">Maak de juryleden eerst aan bij Testdagen &gt; Panelleden. Daarna kunt u hier per jurylid de scores invoeren, of de juryleden vullen ze zelf in via de panel-app.</p>
+            </div>
+        @endif
+
         @if ($pendingAssignments->isNotEmpty())
             <div class="dgb-card p-5">
                 <p class="dgb-card-title mb-2">Nog geen kaart van</p>

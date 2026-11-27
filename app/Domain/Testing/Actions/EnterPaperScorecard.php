@@ -2,6 +2,7 @@
 
 namespace App\Domain\Testing\Actions;
 
+use App\Domain\Edition\Models\Edition;
 use App\Domain\Platform\Services\AuditLogger;
 use App\Domain\Testing\Data\PaperEntryOutcome;
 use App\Domain\Testing\Enums\AssignmentStatus;
@@ -11,13 +12,15 @@ use App\Domain\Testing\Models\PaperEntry;
 use App\Domain\Testing\Models\Scorecard;
 use App\Domain\Testing\Models\ServingAssignment;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
 /**
- * Noodroute: papieren kaart. Twee mensen voeren onafhankelijk in; pas bij twee gelijke invoeren
- * ontstaat een scorekaart met bron "paper".
+ * Kaart die de organisatie invoert namens een panellid (papieren kaart of notities). Standaard voeren
+ * twee mensen onafhankelijk in en ontstaat pas bij twee gelijke invoeren een scorekaart met bron
+ * "paper"; met de editie-instelling "dubbel invoeren" uit volstaat één invoer.
  */
 final class EnterPaperScorecard
 {
@@ -28,8 +31,9 @@ final class EnterPaperScorecard
 
     /**
      * @param  array<string, int>  $scores
+     * @param  CarbonInterface|null  $testedAt  Moment van de keuring als de kaart achteraf wordt ingevoerd; standaard nu.
      */
-    public function __invoke(ServingAssignment $assignment, array $scores, ?string $strengths, ?string $opportunities, User $enteredBy): PaperEntryOutcome
+    public function __invoke(ServingAssignment $assignment, array $scores, ?string $strengths, ?string $opportunities, User $enteredBy, ?CarbonInterface $testedAt = null): PaperEntryOutcome
     {
         $assignment->loadMissing(['sample', 'session']);
 
@@ -51,6 +55,10 @@ final class EnterPaperScorecard
             'entered_by' => $enteredBy->getKey(),
         ]);
 
+        if (! (Edition::query()->find($assignment->session->edition_id)?->settings->paperDoubleEntry ?? true)) {
+            return new PaperEntryOutcome($entry, $this->confirm($assignment, $entry, $enteredBy, $testedAt), false);
+        }
+
         $others = PaperEntry::query()
             ->where('sample_id', $assignment->sample_id)
             ->where('panelist_id', $assignment->panelist_id)
@@ -65,7 +73,15 @@ final class EnterPaperScorecard
             return new PaperEntryOutcome($entry, null, true);
         }
 
-        $card = DB::connection('testing')->transaction(function () use ($assignment, $entry): Scorecard {
+        return new PaperEntryOutcome($entry, $this->confirm($assignment, $entry, $enteredBy, $testedAt), false);
+    }
+
+    /**
+     * Maakt van de invoer een onveranderlijke scorekaart en rekent de voorlopige uitslag opnieuw uit.
+     */
+    private function confirm(ServingAssignment $assignment, PaperEntry $entry, User $enteredBy, ?CarbonInterface $testedAt): Scorecard
+    {
+        $card = DB::connection('testing')->transaction(function () use ($assignment, $entry, $testedAt): Scorecard {
             $card = Scorecard::query()->create([
                 'uuid' => (string) Str::uuid(),
                 'sample_id' => $assignment->sample_id,
@@ -74,7 +90,7 @@ final class EnterPaperScorecard
                 'scores' => $entry->normalizedScores(),
                 'strengths' => $entry->strengths,
                 'opportunities' => $entry->opportunities,
-                'submitted_at' => now(),
+                'submitted_at' => $testedAt ?? now(),
                 'source' => ScorecardSource::Paper,
             ]);
 
@@ -90,6 +106,6 @@ final class EnterPaperScorecard
         ($this->recalculate)($assignment->sample->refresh());
         $this->audit->record('scorecard.paper_confirmed', null, ['card' => $card->uuid], $enteredBy);
 
-        return new PaperEntryOutcome($entry, $card, false);
+        return $card;
     }
 }

@@ -26,7 +26,10 @@ final class ReceiveSample
         private readonly AuditLogger $audit,
     ) {}
 
-    public function __invoke(Entry $entry, IntakeData $data, ?User $receiver = null, SampleRound $round = SampleRound::Provincial): Sample
+    /**
+     * @param  bool  $notify  Stuur de bakker het bericht dat de oliebollen vandaag zijn ontvangen; uit bij achteraf registreren.
+     */
+    public function __invoke(Entry $entry, IntakeData $data, ?User $receiver = null, SampleRound $round = SampleRound::Provincial, bool $notify = true): Sample
     {
         if (! in_array($entry->status, self::receivableStatuses($round), true)) {
             throw new InvalidArgumentException('Voor deze inschrijving kan nu geen monster worden ontvangen (status: '.$entry->status->getLabel().', ronde: '.$round->getLabel().').');
@@ -70,7 +73,7 @@ final class ReceiveSample
 
         // Bericht aan de bakker ("ontvangen, keuring gestart"); het event noemt alleen de inschrijving.
         if ($round === SampleRound::Provincial) {
-            EntryReceived::dispatch($entry);
+            EntryReceived::dispatch($entry, $notify);
         }
 
         return $sample;

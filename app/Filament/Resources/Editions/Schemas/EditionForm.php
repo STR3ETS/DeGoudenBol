@@ -139,6 +139,10 @@ class EditionForm
                     TextInput::make('settings.freshness_window_minutes')->label('Versheidsvenster (minuten)')->numeric()->minValue(1)->required(),
                     TextInput::make('settings.outlier_deviation_points')->label('Afwijkingsvlag (punten van mediaan)')->numeric()->minValue(1)->required(),
                     TextInput::make('settings.rounding_decimals')->label('Decimalen eindcijfer')->numeric()->minValue(0)->maxValue(2)->required(),
+                    Toggle::make('settings.auto_queue_samples')->label('Monsters direct klaarzetten voor de jury')
+                        ->helperText('Na ontvangst staat een monster vanzelf klaar voor alle actieve panelleden. Uit: testcoördinatie plant zelf sessies.'),
+                    Toggle::make('settings.paper_double_entry')->label('Ingevoerde kaarten dubbel invoeren')
+                        ->helperText('Aan: een door de organisatie ingevoerde kaart telt pas na twee gelijke invoeren door verschillende medewerkers. Uit: één invoer volstaat.'),
                     TagsInput::make('settings.tie_break_order')
                         ->label('Beslisvolgorde bij gelijke stand (criteriumcodes)')
                         ->placeholder('Code toevoegen…')

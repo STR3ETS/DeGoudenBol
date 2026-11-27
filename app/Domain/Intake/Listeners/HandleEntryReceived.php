@@ -24,6 +24,10 @@ final class HandleEntryReceived
             $pickup->forceFill(['status' => PickupStatus::Received, 'received_at' => now()])->save();
         }
 
+        if (! $event->notify) {
+            return;
+        }
+
         foreach ($entry->company->owners() as $owner) {
             $this->mail->send($owner, new EntryReceivedNotification($entry), "entry:{$entry->getKey()}:received");
         }

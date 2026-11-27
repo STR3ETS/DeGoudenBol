@@ -5,19 +5,19 @@ namespace App\Filament\Resources\Samples\Pages;
 use App\Domain\Edition\Models\ScoringModel;
 use App\Domain\Platform\Enums\StaffRole;
 use App\Domain\Testing\Actions\ApproveScoreCorrection;
-use App\Domain\Testing\Actions\EnterPaperScorecard;
 use App\Domain\Testing\Actions\FinalizeResult;
 use App\Domain\Testing\Actions\InvalidateScorecard;
 use App\Domain\Testing\Actions\RecalculateResult;
 use App\Domain\Testing\Actions\RequestScoreCorrection;
+use App\Domain\Testing\Models\Panelist;
 use App\Domain\Testing\Models\Sample;
 use App\Domain\Testing\Models\Scorecard;
 use App\Domain\Testing\Models\ScoreCorrection;
 use App\Domain\Testing\Models\ServingAssignment;
 use App\Domain\Testing\Services\ScoreCalculator;
 use App\Filament\Resources\Samples\SampleResource;
+use App\Filament\Support\ScoreEntry;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -36,6 +36,9 @@ class ReviewSample extends ViewRecord
     protected static string $resource = SampleResource::class;
 
     protected string $view = 'filament.samples.review';
+
+    /** @var Collection<int, ServingAssignment>|null */
+    private ?Collection $pending = null;
 
     public function getTitle(): string
     {
@@ -61,6 +64,7 @@ class ReviewSample extends ViewRecord
             'outliers' => $sample->result?->flags['outliers'] ?? [],
             'pendingAssignments' => $this->pendingAssignments($sample),
             'canReview' => $this->canReview(),
+            'hasPanel' => Panelist::query()->active()->exists(),
         ];
     }
 
@@ -154,33 +158,14 @@ class ReviewSample extends ViewRecord
 
     public function paperEntryAction(): Action
     {
-        return Action::make('paperEntry')
-            ->label('Papieren kaart invoeren')
-            ->icon(Heroicon::OutlinedPencilSquare)
-            ->color('gray')
-            ->modalHeading('Papieren kaart invoeren')
-            ->modalDescription('Noodroute: twee mensen voeren dezelfde kaart onafhankelijk in. Pas bij twee gelijke invoeren telt de kaart mee.')
+        return ScoreEntry::action('paperEntry')
+            ->modalHeading(fn (): string => ScoreEntry::heading($this->getRecord()))
+            ->modalDescription(fn (): string => ScoreEntry::description($this->getRecord()))
             ->visible(fn () => $this->canReview() && ! $this->getRecord()->result?->isFinal() && $this->pendingAssignments($this->getRecord())->isNotEmpty())
-            ->schema(fn (): array => [
-                Select::make('assignment_id')->label('Panellid')
-                    ->options(fn () => $this->pendingAssignments($this->getRecord())->mapWithKeys(fn (ServingAssignment $a) => [$a->getKey() => $a->panelist->display_code])->all())
-                    ->required(),
-                Grid::make(4)->schema($this->scoreInputs()),
-                Textarea::make('strengths')->label('Sterke punten')->rows(2),
-                Textarea::make('opportunities')->label('Ontwikkelkansen')->rows(2),
-            ])
-            ->action(function (array $data, EnterPaperScorecard $enter): void {
-                $assignment = ServingAssignment::query()->findOrFail($data['assignment_id']);
-
-                $this->run(function () use ($enter, $assignment, $data): string {
-                    $outcome = $enter($assignment, array_map('intval', $data['scores']), $data['strengths'] ?? null, $data['opportunities'] ?? null, auth()->user());
-
-                    return match (true) {
-                        $outcome->isConfirmed() => 'Twee gelijke invoeren: de kaart telt mee.',
-                        $outcome->mismatch => 'De invoer wijkt af van de eerdere invoer; controleer de kaart en voer opnieuw in.',
-                        default => 'Eerste invoer bewaard; een collega voert de kaart als tweede in.',
-                    };
-                });
+            ->schema(fn (): array => ScoreEntry::schema($this->getRecord()))
+            ->action(function (Action $action, array $data): void {
+                ScoreEntry::handle($action, $this->getRecord(), $data);
+                $this->pending = null;
             });
     }
 
@@ -201,9 +186,7 @@ class ReviewSample extends ViewRecord
      */
     private function pendingAssignments(Sample $sample): Collection
     {
-        $scored = $sample->scorecards()->pluck('panelist_id')->all();
-
-        return $sample->assignments()->with('panelist')->whereNotIn('panelist_id', $scored)->get();
+        return $this->pending ??= ScoreEntry::pending($sample);
     }
 
     private function canReview(): bool

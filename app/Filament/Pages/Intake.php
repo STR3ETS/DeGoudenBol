@@ -6,11 +6,17 @@ use App\Domain\Edition\Models\Edition;
 use App\Domain\Intake\Actions\AssignSampleNumber;
 use App\Domain\Intake\Actions\ReceiveSample;
 use App\Domain\Intake\Data\IntakeData;
+use App\Domain\Intake\Enums\PickupStatus;
+use App\Domain\Intake\Models\PickupDay;
 use App\Domain\Intake\Services\DeliveryCode;
 use App\Domain\Participants\Enums\Allergen;
+use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Enums\StaffRole;
+use App\Domain\Testing\Actions\QueueSamplesForPanel;
 use App\Domain\Testing\Enums\SampleRound;
+use App\Domain\Testing\Models\Sample;
+use App\Domain\Vault\Services\VaultService;
 use App\Support\DutchTime;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
@@ -22,6 +28,8 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Computed;
 use Throwable;
 use UnitEnum;
 
@@ -55,6 +63,15 @@ class Intake extends Page
     /** @var array<string, mixed>|null */
     public ?array $lastSample = null;
 
+    /** Welke lijst "verwacht" open staat: `pickup:{id}`, `slots` of `open`. */
+    public string $day = '';
+
+    /** Stuur de bakker het bericht "vandaag ontvangen"; uit bij achteraf registreren. */
+    public bool $notifyBakers = false;
+
+    /** @var array<string, string> Testnummers die deze medewerker heeft opgevraagd of zojuist uitgaf (inschrijving => nummer). */
+    public array $numbers = [];
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole(StaffRole::Intake->value) ?? false;
@@ -67,6 +84,184 @@ class Intake extends Page
             'piece_count' => Edition::current()?->settings->piecesPerEntry ?? 8,
             'assign_number' => true,
         ]);
+
+        $this->day = $this->defaultDay();
+        $this->notifyBakers = $this->dayIsToday();
+    }
+
+    public function updatedDay(): void
+    {
+        $this->notifyBakers = $this->dayIsToday();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function dayOptions(): array
+    {
+        $edition = Edition::current();
+        $options = [];
+
+        foreach ($edition ? PickupDay::query()->where('edition_id', $edition->getKey())->orderBy('date')->get() : [] as $pickupDay) {
+            $options["pickup:{$pickupDay->getKey()}"] = 'Ophalen · '.$pickupDay->label();
+        }
+
+        return [...$options, 'slots' => 'Zelf gebracht (aanlevermoment)', 'open' => 'Alles wat nog niet binnen is'];
+    }
+
+    /**
+     * De bakkers van de gekozen dag, met wat er nog moet gebeuren. Vervangt het scannen van ieder bewijs
+     * (verzoek Gill 27 nov 2026); de testnummers blijven verborgen tot ze worden opgevraagd.
+     *
+     * @return list<array{ulid: string, name: string, province: string, code: ?string, status: string, receivable: bool, number: ?string}>
+     */
+    #[Computed]
+    public function expected(): array
+    {
+        $edition = Edition::current();
+
+        if ($edition === null) {
+            return [];
+        }
+
+        $query = Entry::query()
+            ->where('edition_id', $edition->getKey())
+            ->whereNotIn('status', [EntryStatus::PendingPayment, EntryStatus::Withdrawn, EntryStatus::Cancelled])
+            ->with('province')
+            ->orderBy('public_name');
+
+        if (str_starts_with($this->day, 'pickup:')) {
+            $query->whereHas('pickupRequest', fn (Builder $pickup) => $pickup
+                ->where('pickup_day_id', (int) substr($this->day, 7))
+                ->whereIn('status', array_filter(PickupStatus::cases(), fn (PickupStatus $status) => $status->isActive())));
+        } elseif ($this->day === 'slots') {
+            $query->whereNotNull('delivery_slot_id');
+        } else {
+            $query->whereIn('status', ReceiveSample::receivableStatuses(SampleRound::Provincial));
+        }
+
+        return $query->get()->map(fn (Entry $entry): array => [
+            'ulid' => $entry->ulid,
+            'name' => $entry->public_name,
+            'province' => (string) $entry->province?->name,
+            'code' => $entry->delivery_code,
+            'status' => $entry->status->getLabel(),
+            'receivable' => in_array($entry->status, ReceiveSample::receivableStatuses(SampleRound::Provincial), true),
+            'number' => $this->numbers[$entry->ulid] ?? null,
+        ])->all();
+    }
+
+    public function quickReceive(string $ulid): void
+    {
+        $this->receiveExpected([$ulid]);
+    }
+
+    public function quickReceiveAll(): void
+    {
+        $this->receiveExpected(array_column(array_filter($this->expected, fn (array $row) => $row['receivable']), 'ulid'));
+    }
+
+    /**
+     * Toont de testnummers van de lijst. Iedere inzage in de kluis wordt vastgelegd.
+     */
+    public function revealNumbers(): void
+    {
+        $ulids = array_column(array_filter($this->expected, fn (array $row) => ! $row['receivable']), 'ulid');
+
+        if ($ulids === []) {
+            Notification::make()->title('Er is in deze lijst nog niets ontvangen')->warning()->send();
+
+            return;
+        }
+
+        $sampleIds = app(VaultService::class)->sampleIdsForEntries($ulids, 'testnummers bij ontvangstlijst');
+        $samples = Sample::query()->whereKey(array_values($sampleIds))->pluck('sample_number', 'id');
+
+        foreach ($sampleIds as $ulid => $sampleId) {
+            if (filled($samples[$sampleId] ?? null)) {
+                $this->numbers[$ulid] = $samples[$sampleId];
+            }
+        }
+
+        unset($this->expected);
+    }
+
+    /**
+     * Ontvangst zonder scannen: monster aanmaken, testnummer geven en (als de editie dat wil) klaarzetten voor de jury.
+     *
+     * @param  list<string>  $ulids
+     */
+    private function receiveExpected(array $ulids): void
+    {
+        $edition = Edition::current();
+        $allowed = array_column(array_filter($this->expected, fn (array $row) => $row['receivable']), 'ulid');
+        $entries = Entry::query()->whereIn('ulid', array_intersect($ulids, $allowed))->orderBy('public_name')->get();
+
+        if ($edition === null || $entries->isEmpty()) {
+            Notification::make()->title('Niets om te ontvangen')->warning()->send();
+
+            return;
+        }
+
+        $note = $this->dayIsToday() ? null : 'Achteraf geregistreerd ('.mb_strtolower($this->dayOptions()[$this->day] ?? 'ontvangstlijst').').';
+        $samples = [];
+        $failed = [];
+
+        foreach ($entries as $entry) {
+            try {
+                $sample = app(ReceiveSample::class)($entry, new IntakeData(pieceCount: $edition->settings->piecesPerEntry, notes: $note), auth()->user(), SampleRound::Provincial, $this->notifyBakers);
+                $sample = app(AssignSampleNumber::class)($sample, auth()->user());
+                $samples[] = $sample;
+                $this->numbers[$entry->ulid] = (string) $sample->sample_number;
+            } catch (Throwable $exception) {
+                $failed[] = "{$entry->public_name}: {$exception->getMessage()}";
+            }
+        }
+
+        $session = $samples === [] ? null : app(QueueSamplesForPanel::class)($samples);
+        unset($this->expected);
+
+        $count = count($samples);
+        $body = match (true) {
+            $samples === [] => null,
+            $session !== null => 'De monsters staan klaar voor de jury.',
+            $edition->settings->autoQueueSamples => 'Er zijn nog geen juryleden; maak ze aan bij Testdagen > Panelleden. De monsters komen daarna vanzelf op hun lijst.',
+            default => 'Testcoördinatie plant de monsters in een testsessie.',
+        };
+
+        $notification = Notification::make()
+            ->title($count === 1 ? '1 monster ontvangen en genummerd' : "{$count} monsters ontvangen en genummerd")
+            ->body(trim($body.' '.($failed === [] ? '' : 'Niet gelukt: '.implode(' ', $failed))))
+            ->status($failed === [] ? 'success' : 'warning');
+
+        if ($failed !== []) {
+            $notification->persistent();
+        }
+
+        $notification->send();
+    }
+
+    private function defaultDay(): string
+    {
+        $edition = Edition::current();
+        $today = DutchTime::display(now())->toDateString();
+
+        $pickupDay = $edition === null ? null : PickupDay::query()
+            ->where('edition_id', $edition->getKey())
+            ->where('date', '<=', $today)
+            ->orderByDesc('date')
+            ->first();
+
+        return $pickupDay ? "pickup:{$pickupDay->getKey()}" : 'open';
+    }
+
+    private function dayIsToday(): bool
+    {
+        if (! str_starts_with($this->day, 'pickup:')) {
+            return true;
+        }
+
+        return PickupDay::query()->find((int) substr($this->day, 7))?->date->toDateString() === DutchTime::display(now())->toDateString();
     }
 
     public function form(Schema $schema): Schema
@@ -161,6 +356,7 @@ class Intake extends Page
 
             if ($state['assign_number'] ?? false) {
                 $sample = app(AssignSampleNumber::class)($sample, auth()->user());
+                app(QueueSamplesForPanel::class)([$sample]);
             }
         } catch (Throwable $exception) {
             Notification::make()->title('Ontvangst niet gelukt')->body($exception->getMessage())->danger()->send();
@@ -176,6 +372,7 @@ class Intake extends Page
         ];
 
         $this->entry = null;
+        unset($this->expected);
         $this->form->fill([
             'code' => '',
             'round' => $round->value,

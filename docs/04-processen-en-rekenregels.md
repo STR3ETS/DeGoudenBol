@@ -18,6 +18,8 @@ Links van de koppeling is alles anoniem; de koppeling met de deelnemer gebeurt p
 
 **Inname en logistiek.** Aanleveren op tijdslot (advies) of aankoop door de organisatie (besluit 5). Testlocaties zijn een eigen entiteit. Versheidsvenster (3 uur) is een editie-instelling. Geen verpakking of logo komt de testruimte in.
 
+**Vereenvoudigde keuring (27 nov 2026).** Met `auto_queue_samples` staat een genummerd monster vanzelf klaar voor alle actieve panelleden (dagsessie "Keuring dd-mm-jjjj", geen handmatig schema). Scorecontrole kan de kaarten van de jury per monster invoeren; met `paper_double_entry` uit telt een kaart na één invoer. Zie `docs/07`.
+
 **Panel-app.** Tablet-PWA, één monster per scherm: testnummer groot, 8 onderdelen met toelichting en lopend totaal. Na indienen vergrendeld, geen inzage in andere of eigen eerdere kaarten. Offline-wachtrij met client-side UUID's (idempotente sync, geen dubbele of verloren kaarten). Papieren kaart = noodroute: twee mensen voeren onafhankelijk in, moet gelijk zijn.
 
 ## 2. Scoreberekening
