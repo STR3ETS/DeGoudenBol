@@ -276,6 +276,14 @@
                                 <button type="button" class="dgb-chip dgb-chip--goud" wire:click="mailReport" wire:confirm="Het rapport nu naar de bakker mailen?" wire:loading.attr="disabled">Rapport mailen</button>
                             @endif
                         </div>
+
+                        {{-- Wat er in de mail staat --}}
+                        @if ($this->blind)
+                            <div class="dgb-card dgb-empty"><p class="text-[0.95rem] font-bold text-espresso">In de mail staat de naam van de bakker</p><p class="text-[0.8rem] text-gedempt">Zet links "Blind keuren" uit om de mail te bekijken.</p></div>
+                        @else
+                            <p class="text-[0.95rem] font-extrabold text-espresso">Dit staat in de mail</p>
+                            <iframe src="{{ route('documenten.rapport-mail', ['entry' => $entry->ulid]) }}" title="De mail aan de bakker" class="h-[58rem] w-full rounded-3xl border border-espresso/10 bg-white" loading="lazy"></iframe>
+                        @endif
                     @endif
                 @endif
             </section>

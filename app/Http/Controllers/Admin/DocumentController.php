@@ -8,6 +8,7 @@ use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Services\AuditLogger;
 use App\Domain\Ranking\Models\ConfidentialReport;
+use App\Domain\Ranking\Notifications\ReportAvailableNotification;
 use App\Filament\Resources\ConfidentialReports\ConfidentialReportResource;
 use App\Filament\Resources\Entries\EntryResource;
 use App\Filament\Resources\PressReleases\PressReleaseResource;
@@ -18,6 +19,7 @@ use App\Support\Portal\PersonalReport;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * De organisatie maakt certificaten, rapporten en persberichten als A4-document vanuit de backoffice
@@ -123,6 +125,23 @@ class DocumentController extends Controller
             'backLabel' => 'Terug',
             'hint' => null,
         ]);
+    }
+
+    /**
+     * De mail "Uw keuringsrapport is beschikbaar" zoals de bakker hem krijgt, om vooraf te bekijken op
+     * het scherm Keuring (vraag Gill 27 nov 2026). Er wordt niets verstuurd.
+     */
+    public function reportMail(Entry $entry): Response|RedirectResponse
+    {
+        if ($redirect = $this->guard(EntryScoring::userMayJudge())) {
+            return $redirect;
+        }
+
+        $owner = $entry->loadMissing('company')->company->owners()->first();
+
+        abort_if($owner === null, 404, 'Deze bakker heeft geen account om naar te mailen.');
+
+        return response((string) (new ReportAvailableNotification($entry))->toMail($owner)->render());
     }
 
     /**

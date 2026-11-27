@@ -204,6 +204,33 @@ class JudgingScreenTest extends TestCase
     }
 
     #[Test]
+    public function the_mail_to_the_baker_can_be_read_on_the_screen_without_sending_it(): void
+    {
+        Notification::fake();
+
+        // Met "blind keuren" aan blijft de mail dicht: de naam van de bakker staat erin.
+        $screen = Livewire::actingAs($this->operator)->test(Judging::class)
+            ->set('tab', 'mail')
+            ->assertSee('In de mail staat de naam van de bakker')
+            ->set('blind', false)
+            ->assertSee('Dit staat in de mail');
+
+        $this->actingAs($this->operator)
+            ->get(route('documenten.rapport-mail', ['entry' => $this->entry->ulid]))
+            ->assertOk()
+            ->assertSee('Uw persoonlijke keuringsrapport is nu beschikbaar')
+            ->assertSee('Bekijk uw keuringsrapport')
+            ->assertSee('Bakkerij Testers');
+
+        Notification::assertNothingSent();
+
+        // Wie niet mag keuren, ziet de mail niet.
+        $admin = User::factory()->create();
+        $admin->assignRole(StaffRole::Admin->value, StaffRole::Reviewer->value);
+        $this->actingAs($admin)->get(route('documenten.rapport-mail', ['entry' => $this->entry->ulid]))->assertForbidden();
+    }
+
+    #[Test]
     public function after_final_the_texts_can_still_be_changed_but_the_scorecard_cannot(): void
     {
         $screen = Livewire::actingAs($this->operator)->test(Judging::class)->call('receive');
