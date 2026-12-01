@@ -43,9 +43,10 @@
                 <div class="cert__naam kop-font {{ mb_strlen($entry->public_name) > 30 ? 'cert__naam--lang' : '' }}">{{ $entry->public_name }}</div>
                 <p class="cert__tekst">heeft deelgenomen aan De Gouden Bol, de blinde zoektocht naar de beste oliebol van Nederland.</p>
                 <div class="cert__kaart">
-                    <div class="cert__sterren" aria-hidden="true">&#9733;&#9733;&#9733;</div>
+                    {{-- Vijf sterren en deze tekst op verzoek van Bennie (nov 2026). --}}
+                    <div class="cert__sterren" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
                     <div class="cert__motto kop-font">Naam eraf, nummer erop.</div>
-                    <div class="cert__sub kop-font">Beoordeeld op deeg, geduld,<br>vakmanschap en kwaliteit.</div>
+                    <div class="cert__sub kop-font">Beoordeeld op versheid,<br>kwaliteit en vakmanschap.</div>
                 </div>
                 <div class="cert__tekens">
                     <div><div class="cert__waarde kop-font">{{ $entry->edition->settings->certificateSignatory }}</div><span class="label label--grijs">Namens de jury</span></div>

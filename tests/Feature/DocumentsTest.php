@@ -55,6 +55,9 @@ class DocumentsTest extends TestCase
             ->assertSee('Certificaat van deelname')
             ->assertSee($entry->public_name)
             ->assertSee('heeft deelgenomen aan De Gouden Bol')
+            ->assertSee('Beoordeeld op versheid,<br>kwaliteit en vakmanschap.', false)
+            ->assertSee(str_repeat('&#9733;', 5), false)
+            ->assertDontSee('deeg, geduld')
             ->assertSee('Namens de jury')
             ->assertSee('Download als pdf');
 
