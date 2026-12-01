@@ -58,6 +58,7 @@ class DocumentsTest extends TestCase
             ->assertSee('Beoordeeld op versheid,<br>kwaliteit en vakmanschap.', false)
             ->assertSee(str_repeat('&#9733;', 5), false)
             ->assertDontSee('deeg, geduld')
+            ->assertDontSee('Naam eraf, nummer erop')
             ->assertSee('Namens de jury')
             ->assertSee('Download als pdf');
 

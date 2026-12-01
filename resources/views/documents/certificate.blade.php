@@ -20,8 +20,7 @@
             .cert__tekst { margin: 6mm auto 0; max-width: 135mm; font-size: 11.5pt; line-height: 1.75; }
             .cert__kaart { width: 100%; margin-top: 9mm; padding: 7mm 10mm 8mm; border: 1.5px solid #c8860a; border-radius: 16px; background: #fff1de; box-shadow: 0 10px 26px rgba(138, 90, 0, .12); }
             .cert__sterren { font-size: 10pt; letter-spacing: .5em; color: #8a5a00; }
-            .cert__motto { margin-top: 3mm; font-size: 24pt; font-style: italic; font-weight: 600; color: #8a5a00; }
-            .cert__sub { margin-top: 1.5mm; font-size: 17pt; font-weight: 600; line-height: 1.35; }
+            .cert__sub { margin-top: 3.5mm; font-size: 19pt; font-weight: 600; line-height: 1.35; }
             .cert__tekens { width: 100%; margin-top: auto; padding-top: 10mm; display: grid; grid-template-columns: 1fr 1fr; gap: 19mm; text-align: left; }
             .cert__waarde { min-height: 9mm; padding: 0 1mm 1.5mm; display: flex; align-items: flex-end; border-bottom: 1px solid #1c0f03; font-size: 14pt; font-weight: 600; }
             .cert__tekens .label { display: block; margin-top: 3mm; letter-spacing: .14em; }
@@ -43,9 +42,8 @@
                 <div class="cert__naam kop-font {{ mb_strlen($entry->public_name) > 30 ? 'cert__naam--lang' : '' }}">{{ $entry->public_name }}</div>
                 <p class="cert__tekst">heeft deelgenomen aan De Gouden Bol, de blinde zoektocht naar de beste oliebol van Nederland.</p>
                 <div class="cert__kaart">
-                    {{-- Vijf sterren en deze tekst op verzoek van Bennie (nov 2026). --}}
+                    {{-- Vijf sterren en alleen deze tekst, op verzoek van Bennie (nov en dec 2026); "Naam eraf, nummer erop." is eraf. --}}
                     <div class="cert__sterren" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-                    <div class="cert__motto kop-font">Naam eraf, nummer erop.</div>
                     <div class="cert__sub kop-font">Beoordeeld op versheid,<br>kwaliteit en vakmanschap.</div>
                 </div>
                 <div class="cert__tekens">
