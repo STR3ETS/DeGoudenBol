@@ -30,11 +30,7 @@ final class TickCampaigns
         $result = ['opened' => 0, 'closed' => 0, 'expired_campaigns' => 0, 'expired_vouchers' => 0];
 
         foreach (VoucherCampaign::query()->where('status', CampaignStatus::Draft)->where('starts_at', '<=', $now)->with('company.users')->get() as $campaign) {
-            $campaign->forceFill(['status' => CampaignStatus::Open, 'opened_notified_at' => $now])->save();
-
-            $campaign->company->users
-                ->filter(fn ($user) => $user->pivot->role === CompanyUserRole::Owner)
-                ->each->notify(new CampaignOpenedNotification($campaign));
+            $this->open($campaign, $now);
 
             $result['opened']++;
         }
@@ -62,5 +58,22 @@ final class TickCampaigns
             ->update(['status' => CampaignStatus::Expired->value, 'updated_at' => $now]);
 
         return $result;
+    }
+
+    /**
+     * Opent een klaargezette actie en mailt de eigenaren dat ze winnaars kunnen invoeren.
+     */
+    public function open(VoucherCampaign $campaign, ?CarbonInterface $now = null): void
+    {
+        if ($campaign->status !== CampaignStatus::Draft) {
+            return;
+        }
+
+        $now ??= now();
+        $campaign->forceFill(['status' => CampaignStatus::Open, 'opened_notified_at' => $now])->save();
+
+        $campaign->loadMissing('company.users')->company->users
+            ->filter(fn ($user) => $user->pivot->role === CompanyUserRole::Owner)
+            ->each->notify(new CampaignOpenedNotification($campaign));
     }
 }

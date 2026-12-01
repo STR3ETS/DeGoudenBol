@@ -30,6 +30,10 @@ Bezoekers melden zich aan op de site; zij bevestigen hun adres via een mail (dub
 
 Elke bakker in een definitieve Top 10 krijgt bij de bevriezing automatisch een actie: tien bonnen van 45 euro (instelling per editie). Vanaf de hoofdpublicatie voert de bakker in zijn portaal de winnaars in (naam en e-mail); hoe hij ze kiest op social media is aan hem. De winnaar krijgt een claimlink, accepteert de actievoorwaarden en krijgt een digitale bon met QR-code. De winnaar toont de bon in de zaak; de bakker scant hem in het portaal en de bon is verzilverd. De bakker betaalt de waarde zelf; er gaat geen geld via het platform.
 
+## Een bakker wil nu al meedoen met de like-en-deelactie. Kan dat?
+
+Ja. Ga naar Campagne > Cadeaubonnen en klik rechtsboven op "Actie starten voor een bakker". Kies de bakker; het aantal bonnen, de waarde en de datums staan al ingevuld en kun je aanpassen. Klik op "Actie starten". Start je vandaag, dan krijgt de bakker meteen een mail met de link naar zijn portaal. Daar voert hij de winnaars in (voornaam, eerste letter van de achternaam en e-mailadres). Iedere winnaar krijgt een mail, bevestigt zijn gegevens en krijgt een bon met QR-code; de bakker scant die bon met de scanner in zijn portaal. De QR-codes maakt het systeem dus zelf, één per winnaar; je hoeft ze niet los aan te maken. De bakker betaalt de bonnen zelf. Deze actie staat los van de uitslag: in de mails staat niets over de Top 10. Krijgt de bakker later een plek in de Top 10, dan houdt hij deze actie en komt er geen tweede bij. Je ziet de knop als beheerder of met de rol Bonbeheer.
+
 ## Wat zijn de deadlines van de cadeaubonnen?
 
 Start op de hoofdpublicatie (21 december), winnaars invoeren uiterlijk woensdag 23 december 12:00, bonnen uiterlijk 24 december uitgegeven, laatste verzilverdag 28 december; daarna vervallen bonnen automatisch. Alle datums zijn editie-instellingen. Op het overzicht staat "Winnaars invoeren" zolang bakkers nog niet alle winnaars hebben ingevoerd.

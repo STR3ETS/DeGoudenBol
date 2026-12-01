@@ -1,9 +1,9 @@
-<x-layouts.public title="Winnaars cadeaubonnen" description="De winnaars van de cadeaubonnenactie van de Top 10-ondernemers van De Gouden Bol.">
+<x-layouts.public title="Winnaars cadeaubonnen" description="De winnaars van de cadeaubonnenactie van De Gouden Bol.">
     <section class="relative overflow-hidden pt-36 pb-14">
         <div class="site-container">
             <x-ui.eyebrow>Cadeaubonnenactie</x-ui.eyebrow>
             <h1 class="kop-pagina mb-4">De <em>winnaars</em></h1>
-            <p class="body-text max-w-[600px]">Iedere Top 10-ondernemer geeft cadeaubonnen weg aan klanten. Hier staan de winnaars die daar toestemming voor gaven, met voornaam en eerste letter.</p>
+            <p class="body-text max-w-[600px]">Deelnemende ondernemers geven cadeaubonnen weg aan klanten. Hier staan de winnaars die daar toestemming voor gaven, met voornaam en eerste letter.</p>
         </div>
     </section>
     <section class="bg-zand py-16">

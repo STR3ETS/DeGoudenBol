@@ -36,7 +36,9 @@ class CampaignOpenedNotification extends Notification implements ShouldQueue
         return (new GoldenMail)
             ->subject('Uw cadeaubonnenactie is gestart')
             ->greeting("Beste {$notifiable->name},")
-            ->line("Gefeliciteerd met de Top 10! Bij die plek hoort de cadeaubonnenactie: u geeft {$campaign->winner_count} cadeaubonnen van ".Money::format($campaign->voucher_value_cents).' weg aan klanten.')
+            ->line(($campaign->isTopTen()
+                ? "Gefeliciteerd met de Top 10! Bij die plek hoort de cadeaubonnenactie: u geeft {$campaign->winner_count} "
+                : "U doet mee aan de cadeaubonnenactie van De Gouden Bol (like, deel en win): u geeft {$campaign->winner_count} ").($campaign->winner_count === 1 ? 'cadeaubon' : 'cadeaubonnen').' van '.Money::format($campaign->voucher_value_cents).' weg aan klanten.')
             ->line('Kies de winnaars op uw eigen social media en voer hun naam en e-mailadres in het portaal in vóór **'.DutchTime::format($campaign->winners_deadline_at, 'dddd D MMMM, HH:mm').'**. Het platform mailt de winnaars een claimlink en geeft de bonnen uit.')
             ->line('Verzilveren gebeurt met de scanner in uw portaal, t/m '.DutchTime::date($campaign->last_redeem_day).'. Voert u minder winnaars in, dan vult Bonbeheer aan en wordt dat doorgefactureerd.')
             ->action('Winnaars invoeren', route('portaal.cadeaubonnen', $campaign->company));

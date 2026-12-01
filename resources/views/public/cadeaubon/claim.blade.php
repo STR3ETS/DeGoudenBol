@@ -11,7 +11,7 @@
             @elseif ($expired)
                 <x-ui.card><p class="body-text">De actie is afgelopen; deze bon kan niet meer worden geclaimd.</p></x-ui.card>
             @else
-                <p class="body-text mb-8">{{ $campaign->company->name }} staat in de Top 10 van De Gouden Bol {{ $campaign->edition->year }} en geeft je een cadeaubon van <strong>{{ \App\Support\Money::format($campaign->voucher_value_cents) }}</strong>, te verzilveren t/m {{ DutchTime::date($campaign->last_redeem_day) }}. Bevestig hieronder; daarna ontvang je de digitale bon met QR-code.</p>
+                <p class="body-text mb-8">{{ $campaign->company->name }} {{ $campaign->isTopTen() ? 'staat in de Top 10 van' : 'doet mee aan' }} De Gouden Bol {{ $campaign->edition->year }} en geeft je een cadeaubon van <strong>{{ \App\Support\Money::format($campaign->voucher_value_cents) }}</strong>, te verzilveren t/m {{ DutchTime::date($campaign->last_redeem_day) }}. Bevestig hieronder; daarna ontvang je de digitale bon met QR-code.</p>
 
                 <x-ui.card>
                     <form method="post" action="{{ route('cadeaubon.claim.bevestigen', $token) }}" class="flex flex-col gap-4">

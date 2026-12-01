@@ -8,7 +8,7 @@
     <h1 class="kop-pagina mb-3">Cadeaubonnen<em>actie</em></h1>
 
     @if ($campaign === null)
-        <p class="body-text mb-8 max-w-[640px]">De cadeaubonnenactie hoort bij een plek in de definitieve Top 10. Staat uw bedrijf daarin, dan verschijnt de actie hier na de publicatie.</p>
+        <p class="body-text mb-8 max-w-[640px]">De cadeaubonnenactie hoort bij een plek in de definitieve Top 10. Staat uw bedrijf daarin, dan verschijnt de actie hier na de publicatie. Wilt u nu al meedoen met een eigen like-en-deelactie? Laat het de organisatie weten; zij zet de actie voor u klaar.</p>
         <x-ui.empty-state titel="Geen actie voor dit bedrijf" />
     @else
         <p class="body-text mb-8 max-w-[640px]">U geeft {{ $campaign->winner_count }} cadeaubonnen van {{ Money::format($campaign->voucher_value_cents) }} weg. Kies de winnaars op uw eigen social media en voer ze hieronder in; het platform mailt de claimlink en geeft de bon uit. Verzilveren doet u met de <a href="{{ route('portaal.scan', $company) }}" class="font-bold text-goud-tekst underline">scanner</a>.</p>

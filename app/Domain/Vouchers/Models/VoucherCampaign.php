@@ -7,6 +7,7 @@ use App\Domain\Edition\Models\Province;
 use App\Domain\Edition\Models\TermsVersion;
 use App\Domain\Participants\Models\Company;
 use App\Domain\Participants\Models\Entry;
+use App\Domain\Vouchers\Enums\CampaignOrigin;
 use App\Domain\Vouchers\Enums\CampaignStatus;
 use App\Domain\Vouchers\Enums\VoucherStatus;
 use App\Support\Models\DomainModel;
@@ -16,15 +17,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Cadeaubonnenactie van één Top 10-ondernemer (docs/04 §8). Ondernemer draagt de waarde;
- * geen geld via het platform.
+ * Cadeaubonnenactie van één ondernemer (docs/04 §8): vanzelf voor iedere Top 10-ondernemer, of door de
+ * organisatie gestart voor een deelnemer die zelf mee wil doen. Ondernemer draagt de waarde; geen geld
+ * via het platform.
  *
  * @property CampaignStatus $status
+ * @property CampaignOrigin $origin
  */
-#[Fillable(['edition_id', 'company_id', 'entry_id', 'province_id', 'terms_version_id', 'starts_at', 'winners_deadline_at', 'last_redeem_day', 'selection_method', 'winner_count', 'voucher_value_cents', 'status', 'opened_notified_at'])]
+#[Fillable(['edition_id', 'company_id', 'entry_id', 'province_id', 'terms_version_id', 'starts_at', 'winners_deadline_at', 'last_redeem_day', 'selection_method', 'winner_count', 'voucher_value_cents', 'status', 'origin', 'opened_notified_at'])]
 class VoucherCampaign extends DomainModel
 {
     use HasUlids;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'origin' => 'top10',
+    ];
 
     /**
      * @return array<string, string>
@@ -38,6 +48,7 @@ class VoucherCampaign extends DomainModel
             'winner_count' => 'integer',
             'voucher_value_cents' => 'integer',
             'status' => CampaignStatus::class,
+            'origin' => CampaignOrigin::class,
             'opened_notified_at' => 'immutable_datetime',
         ];
     }
@@ -93,6 +104,14 @@ class VoucherCampaign extends DomainModel
     public function shortfalls(): HasMany
     {
         return $this->hasMany(VoucherShortfall::class);
+    }
+
+    /**
+     * Alleen bij een actie uit de Top 10 mogen teksten die plek noemen.
+     */
+    public function isTopTen(): bool
+    {
+        return $this->origin === CampaignOrigin::TopTen;
     }
 
     public function acceptsWinners(): bool

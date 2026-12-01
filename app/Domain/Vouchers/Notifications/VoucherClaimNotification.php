@@ -38,7 +38,7 @@ class VoucherClaimNotification extends Notification implements ShouldQueue
         return (new GoldenMail)
             ->subject("Je hebt een cadeaubon gewonnen bij {$campaign->company->name}")
             ->greeting("Beste {$this->winner->first_name},")
-            ->line("**{$campaign->company->name}** staat in de Top 10 van De Gouden Bol en geeft cadeaubonnen weg. Jij bent als winnaar gekozen: een cadeaubon van ".Money::format($campaign->voucher_value_cents).'.')
+            ->line("**{$campaign->company->name}** ".($campaign->isTopTen() ? 'staat in de Top 10 van' : 'doet mee aan').' De Gouden Bol en geeft cadeaubonnen weg. Jij bent als winnaar gekozen: een cadeaubon van '.Money::format($campaign->voucher_value_cents).'.')
             ->line('Bevestig je bon via de knop hieronder. Je accepteert daarbij de actievoorwaarden; daarna ontvang je de digitale bon met QR-code.')
             ->action('Cadeaubon claimen', route('cadeaubon.claim', $this->token))
             ->line('De bon is te verzilveren t/m '.DutchTime::date($campaign->last_redeem_day).' bij '.$campaign->company->name.'. Daarna vervalt hij automatisch.');

@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
- * Bonbeheer: acties per Top 10-ondernemer, winnaars, uitgegeven bonnen, tekorten en rapportage.
+ * Bonbeheer: acties per ondernemer (Top 10 of eigen aanmelding), winnaars, uitgegeven bonnen, tekorten en rapportage.
  */
 class VoucherCampaignResource extends Resource
 {
@@ -56,10 +56,11 @@ class VoucherCampaignResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Actie')->columns(4)->schema([
+                Section::make('Actie')->columns(3)->schema([
                     TextEntry::make('company.name')->label('Ondernemer'),
                     TextEntry::make('province.name')->label('Provincie'),
                     TextEntry::make('status')->label('Status')->badge(),
+                    TextEntry::make('origin')->label('Soort')->badge()->color('gray'),
                     TextEntry::make('terms.version')->label('Actievoorwaarden')->placeholder('Geen versie vastgelegd'),
                     TextEntry::make('starts_at')->label('Start')->dateTime('D d-m-Y H:i'),
                     TextEntry::make('winners_deadline_at')->label('Winnaars invoeren tot')->dateTime('D d-m-Y H:i'),
@@ -88,6 +89,7 @@ class VoucherCampaignResource extends Resource
                 TextColumn::make('company.name')->label('Ondernemer')->weight('bold')->searchable(),
                 TextColumn::make('province.name')->label('Provincie')->sortable(),
                 TextColumn::make('status')->label('Status')->badge(),
+                TextColumn::make('origin')->label('Soort')->badge()->color('gray'),
                 TextColumn::make('starts_at')->label('Start')->dateTime('d-m H:i')->sortable(),
                 TextColumn::make('winners_deadline_at')->label('Deadline winnaars')->dateTime('d-m H:i'),
                 TextColumn::make('winners_count')->label('Winnaars')->formatStateUsing(fn (VoucherCampaign $record) => "{$record->winners_count} / {$record->winner_count}"),
