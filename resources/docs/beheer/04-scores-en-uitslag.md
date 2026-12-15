@@ -36,7 +36,7 @@ Sinds de briefing van 29 oktober blijft de ranglijst geheim tot de hoofdpublicat
 
 ## Wat is een beslisronde?
 
-Een extra blinde test van alleen de bakkers die precies gelijk staan op een plek die ertoe doet. Uitslag > Beslisrondes toont wie, en Testcoördinatie plant er een sessie voor met nieuwe monsters. De uitkomst bepaalt alleen hun onderlinge volgorde; het gepubliceerde cijfer blijft staan.
+Een extra blinde test van alleen de bakkers die precies gelijk staan op een plek die ertoe doet. Uitslag > Beslisrondes toont wie. Je keurt hem op het scherm Keuring: bij die bakkers staat bovenaan de keuze "Beslisronde" (in de lijst links een labeltje "B open"). Klik op "Beslisronde: oliebollen zijn binnen", vul de cijfers in en maak definitief; er komt geen rapport bij. Zodra alle bakkers uit de gelijke stand geproefd zijn, staat hun onderlinge volgorde vast; het gepubliceerde cijfer blijft staan. Is de lijst nog niet openbaar, dan ontstaat de beslisronde bij de eerste poging om te bevriezen.
 
 ## Hoe werkt een bezwaar?
 
@@ -48,15 +48,15 @@ Nooit rechtstreeks. Open bij Uitslag > Correcties na publicatie een correctiedos
 
 ## Wat gebeurt er bij de bevriezing?
 
-Op de bevriezingsdatum (Instellingen > Editie, actie "Bevriezen") wordt per provincie de definitieve Top 10 vastgelegd, krijgen de bakkers hun Top 10- en winnaarsbadges, worden de finalisten uitgenodigd en starten de cadeaubonnenacties, de persberichten en de socialkits onder embargo tot de hoofdpublicatie. Dit kan niet worden teruggedraaid; controleer eerst of alle beslisrondes zijn afgerond.
+Met "Voorlijsten bevriezen" (Uitslag > Publicaties) wordt per provincie de definitieve Top 10 vastgelegd, krijgen de bakkers hun Top 10- en winnaarsbadges, worden de provinciewinnaars uitgenodigd voor de finale en starten de cadeaubonnenacties, de persberichten en de socialkits onder embargo tot de hoofdpublicatie. Bevriezen kan zodra alle keuringen definitief zijn en twee mensen de publicatie hebben goedgekeurd, ook als die nog op het publicatiemoment wacht; dan zijn beslisronde en finale vóór de publicatiedag mogelijk. Staat er nog een bakker open, een uitslag zonder twee goedkeuringen of een gelijke stand zonder beslisronde, dan weigert het systeem en zegt het waarom. Dit kan niet worden teruggedraaid.
 
-## Hoe werkt de hoofdpublicatie op 21 december?
+## Hoe werkt de hoofdpublicatie?
 
-Alles wat bij de bevriezing onder embargo is gezet, komt vrij op het moment "Hoofdpublicatie" uit de editie-instellingen. Met de provincie-reveal kun je de twaalf provincies op twaalf vaste tijden vrijgeven; dat stel je per provincie in bij de editie. Mails naar bakkers en pers gaan automatisch op dat moment.
+Alles wat bij de bevriezing onder embargo is gezet, komt vrij op het moment "Hoofdpublicatie" uit de editie-instellingen; voor 2026 is dat donderdag 17 december 12:00. Goedgekeurde publicaties gaan op dat moment vanzelf online: de provinciale Top 10's en, als de finale dan is gekeurd en goedgekeurd, ook de landelijke lijst. Met de provincie-reveal kun je de twaalf provincies op twaalf vaste tijden vrijgeven; dat stel je per provincie in bij de editie. Mails naar bakkers en pers gaan automatisch op dat moment.
 
 ## Hoe werkt de landelijke finale?
 
-Uitslag > Finale toont de provinciewinnaars als finalisten; zij bevestigen hun deelname in het portaal. Kan een winnaar niet, dan vervalt de plek of gaat hij naar nummer twee (instelling). De finale is een aparte blinde test met nieuwe testnummers F01 tot F12; provinciale cijfers tellen niet mee. De landelijke uitslag wordt op zijn eigen moment gepubliceerd.
+Alleen de nummer 1 van iedere provincie gaat naar de finale; een nummer 2 met een hoger cijfer dan de winnaar van een andere provincie doet niet mee. Uitslag > Finale toont de provinciewinnaars als finalisten; zij krijgen een mail en kunnen in het portaal bevestigen. Kan een winnaar niet, dan gaat de plek naar nummer twee van zijn provincie (instelling); de provinciale titel blijft bij de winnaar. De finale is een aparte blinde test met nieuwe testnummers F01 tot F12; provinciale cijfers tellen niet mee. Je keurt hem op het scherm Keuring: bij de finalisten staat bovenaan de keuze "Finale" (in de lijst "F open"; met "Finale en beslisronde" zie je alleen hen). De hoogste finalecijfers vormen de landelijke lijst (lengte: instelling, in 2026 vijf). De finale-uitslagen komen in een eigen publicatie die net als de andere door twee mensen wordt goedgekeurd.
 
 ## Wanneer krijgt een bakker zijn persoonlijke rapport?
 

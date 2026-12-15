@@ -2,6 +2,7 @@
 
 namespace App\Domain\Ranking\Actions;
 
+use App\Domain\Edition\Enums\EditionStatus;
 use App\Domain\Participants\Enums\CompanyUserRole;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Platform\Services\AuditLogger;
@@ -57,8 +58,14 @@ final class PublishBatch
 
             $provincial = $batch->items->reject(fn (PublicationItem $item) => $item->isFinal());
 
+            // Na de bevriezing liggen de provinciale lijsten vast: de reveal maakt de bevroren lijst openbaar.
+            $listsFrozen = in_array($edition->status, [EditionStatus::Frozen, EditionStatus::Published], true);
+
             foreach ($provincial->pluck('province_id')->unique() as $provinceId) {
-                ($this->recompute)($edition, (int) $provinceId, $batch);
+                if (! $listsFrozen) {
+                    ($this->recompute)($edition, (int) $provinceId, $batch);
+                }
+
                 PublicCache::forgetProvince($edition->getKey(), (int) $provinceId);
             }
 

@@ -17,6 +17,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Throwable;
 
@@ -98,10 +99,32 @@ final class EntryScoring
      */
     public static function sample(Entry $entry, SampleRound $round = SampleRound::Provincial): ?Sample
     {
-        $allowed = $round === SampleRound::Plain ? ($entry->plain_addon && self::userMayJudge()) : self::allows($entry);
+        return self::samples($entry, $round)->first(fn (Sample $sample): bool => ! $sample->result?->isFinal());
+    }
+
+    /**
+     * Heeft deze inschrijving in deze ronde al een monster met een definitieve uitslag?
+     */
+    public static function hasFinishedSample(Entry $entry, SampleRound $round): bool
+    {
+        return self::samples($entry, $round)->contains(fn (Sample $sample): bool => (bool) $sample->result?->isFinal());
+    }
+
+    /**
+     * De genummerde monsters van deze inschrijving in een ronde, nieuwste eerst (gelogde kluisinzage).
+     *
+     * @return Collection<int, Sample>
+     */
+    private static function samples(Entry $entry, SampleRound $round): Collection
+    {
+        $allowed = match ($round) {
+            SampleRound::Provincial => self::allows($entry),
+            SampleRound::Plain => $entry->plain_addon && self::userMayJudge(),
+            default => self::userMayJudge(),
+        };
 
         if (! $allowed) {
-            return null;
+            return collect();
         }
 
         $attributes = request()->attributes;
@@ -116,8 +139,7 @@ final class EntryScoring
                 ->whereNotNull('sample_number')
                 ->with('result')
                 ->orderByDesc('id')
-                ->get()
-                ->first(fn (Sample $sample): bool => ! $sample->result?->isFinal()));
+                ->get());
         }
 
         return $attributes->get($key);

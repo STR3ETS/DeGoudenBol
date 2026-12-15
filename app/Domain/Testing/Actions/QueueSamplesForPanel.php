@@ -103,7 +103,7 @@ final class QueueSamplesForPanel
 
     private function canQueue(Sample $sample): bool
     {
-        return in_array($sample->round, [SampleRound::Provincial, SampleRound::Plain], true)
+        return in_array($sample->round, [SampleRound::Provincial, SampleRound::Plain, SampleRound::TieBreak, SampleRound::Final], true)
             && $sample->status->canBeServed()
             && $this->enabledFor($sample);
     }

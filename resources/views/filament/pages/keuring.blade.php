@@ -8,11 +8,29 @@
     $progress = $this->progress();
     $entry = $this->current();
     $state = $this->workState();
-    $naturel = $entry !== null && $this->round() === SampleRound::Plain;
+    $round = $this->round();
+    $naturel = $entry !== null && $round === SampleRound::Plain;
+    $ranksOnly = $entry !== null && $this->ranksOnly();
+    $products = $this->products();
+    $productKey = array_key_exists($this->product, $products) ? $this->product : 'krenten';
     $rapport = $entry ? $this->finalReport() : null;
     $concept = $entry ? $this->draft() : null;
     $product = $naturel ? ['product' => 'naturel'] : [];
-    $bollen = $naturel ? 'naturel oliebollen' : 'oliebollen';
+    $bollen = match ($round) {
+        SampleRound::Plain => 'naturel oliebollen',
+        SampleRound::TieBreak => 'oliebollen voor de beslisronde',
+        SampleRound::Final => 'oliebollen voor de finale',
+        default => 'oliebollen',
+    };
+    $binnenKnop = match ($round) {
+        SampleRound::Plain => 'Naturel oliebollen zijn binnen',
+        SampleRound::TieBreak => 'Beslisronde: oliebollen zijn binnen',
+        SampleRound::Final => 'Finale: oliebollen zijn binnen',
+        default => 'Oliebollen zijn binnen',
+    };
+    $klaar = $this->readyDrafts()->count();
+    $uitkomst = $ranksOnly ? $this->roundOutcome() : null;
+    $beslis = $entry ? $this->tieBreak() : null;
     $criteria = $this->criteria();
     $maximum = array_sum(array_column($criteria, 'max'));
     $report = $entry ? $this->report() : null;
@@ -37,6 +55,21 @@
             {{-- Links: de bakkers --}}
             <aside class="dgb-card flex flex-col gap-3 p-4">
                 <p class="text-[0.95rem] font-extrabold text-espresso">{{ $progress['done'] }} van {{ $progress['total'] }} beoordeeld</p>
+
+                @if ($klaar > 0)
+                    <div class="flex flex-col gap-2 rounded-2xl bg-status-waarschuwing-bg p-3">
+                        <p class="text-[0.8rem] text-espresso"><strong>{{ $klaar }} {{ $klaar === 1 ? 'keuring is' : 'keuringen zijn' }} helemaal ingevuld</strong> maar nog niet definitief.</p>
+                        <button type="button" class="dgb-chip dgb-chip--goud self-start" wire:click="finalizeAll" wire:confirm="Alle {{ $klaar }} ingevulde keuringen (krentenbol en naturel) definitief maken? Daarna kun je die cijfers niet meer aanpassen. Er wordt niets gemaild." wire:loading.attr="disabled">Alles definitief maken</button>
+                        <p wire:loading wire:target="finalizeAll" class="text-[0.75rem] text-gedempt">Bezig… dit kan even duren.</p>
+                    </div>
+                @endif
+
+                @if ($this->hasRankingRounds())
+                    <div class="flex rounded-full bg-zand p-1" role="group" aria-label="Welke bakkers">
+                        <button type="button" class="{{ $segment($this->filter === 'alle') }}" wire:click="showOnly('alle')" aria-pressed="{{ $this->filter === 'alle' ? 'true' : 'false' }}">Alle bakkers</button>
+                        <button type="button" class="{{ $segment($this->filter === 'finale') }}" wire:click="showOnly('finale')" aria-pressed="{{ $this->filter === 'finale' ? 'true' : 'false' }}">Finale en beslisronde</button>
+                    </div>
+                @endif
 
                 <input type="search" wire:model.live.debounce.300ms="search" class="{{ $veld }}" placeholder="Zoek op code of provincie" aria-label="Zoeken">
 
@@ -79,6 +112,12 @@
                                     default => 'open',
                                 } }}</span>
                             @endif
+                            @if ($row['tiebreak'] !== null)
+                                <span class="dgb-pill {{ $row['tiebreak'] === 'klaar' ? 'bg-status-succes-bg text-status-succes' : 'bg-status-waarschuwing-bg text-goud-tekst' }}" title="Beslisronde: gelijke stand">B {{ $row['tiebreak'] === 'klaar' ? 'klaar' : 'open' }}</span>
+                            @endif
+                            @if ($row['final'] !== null)
+                                <span class="dgb-pill {{ $row['final']['grade'] !== null ? 'bg-status-succes-bg text-status-succes' : 'bg-status-waarschuwing-bg text-goud-tekst' }}" title="Finale: provinciewinnaar">F {{ $row['final']['grade'] !== null ? $grade($row['final']['grade']) : 'open' }}</span>
+                            @endif
                             </span>
                         </button>
                     @empty
@@ -108,14 +147,23 @@
                         </div>
                     </div>
 
-                    @if ($entry->plain_addon)
+                    @if (count($products) > 1)
                         <div class="dgb-card flex flex-wrap items-center gap-3 px-4 py-3">
-                            <p class="text-[0.85rem] font-bold text-espresso">Deze bakker heeft twee keuringen:</p>
-                            <div class="flex rounded-full bg-zand p-1" role="group" aria-label="Product">
-                                <button type="button" class="rounded-full px-4 py-1.5 text-[0.82rem] font-bold {{ $naturel ? 'text-gedempt' : 'bg-espresso text-white' }}" wire:click="chooseProduct('krenten')" aria-pressed="{{ $naturel ? 'false' : 'true' }}">Krentenbol</button>
-                                <button type="button" class="rounded-full px-4 py-1.5 text-[0.82rem] font-bold {{ $naturel ? 'bg-espresso text-white' : 'text-gedempt' }}" wire:click="chooseProduct('naturel')" aria-pressed="{{ $naturel ? 'true' : 'false' }}">Naturel</button>
+                            <p class="text-[0.85rem] font-bold text-espresso">Deze bakker heeft {{ [2 => 'twee', 3 => 'drie', 4 => 'vier'][count($products)] ?? count($products) }} keuringen:</p>
+                            <div class="flex flex-wrap rounded-full bg-zand p-1" role="group" aria-label="Keuring">
+                                @foreach ($products as $key => $label)
+                                    <button type="button" class="rounded-full px-4 py-1.5 text-[0.82rem] font-bold {{ $productKey === $key ? 'bg-espresso text-white' : 'text-gedempt' }}" wire:click="chooseProduct('{{ $key }}')" aria-pressed="{{ $productKey === $key ? 'true' : 'false' }}">{{ $label }}</button>
+                                @endforeach
                             </div>
-                            <p class="min-w-0 flex-1 text-[0.8rem] text-gedempt">Elk met eigen cijfers, een eigen rapport en een eigen mail. Je werkt nu aan de <strong class="text-espresso">{{ $naturel ? 'naturel' : 'krentenbol' }}</strong>.</p>
+                            <p class="min-w-0 flex-1 text-[0.8rem] text-gedempt">
+                                @if ($round === SampleRound::TieBreak)
+                                    <strong class="text-espresso">Beslisronde:</strong> gelijke stand op plaats {{ $beslis?->position }} in {{ $entry->province?->name }}. Proef opnieuw; deze cijfers bepalen alleen de volgorde. Hier hoort geen rapport bij.
+                                @elseif ($round === SampleRound::Final)
+                                    <strong class="text-espresso">Finale:</strong> provinciewinnaar. Een nieuwe, blinde beoordeling; de provinciale score telt niet mee. De hoogste cijfers vormen de top van Nederland. Hier hoort geen rapport bij.
+                                @else
+                                    Elke keuring heeft eigen cijfers. Je werkt nu aan de <strong class="text-espresso">{{ mb_strtolower($products[$productKey]) }}</strong>.
+                                @endif
+                            </p>
                         </div>
                     @endif
 
@@ -132,7 +180,17 @@
                             <div class="dgb-card flex flex-col items-start gap-3 p-6">
                                 <p class="text-[1.05rem] font-extrabold text-espresso">De {{ $bollen }} zijn nog niet binnen</p>
                                 <p class="text-[0.88rem] text-gedempt">Zijn ze er? Klik dan hieronder. Daarna vul je de cijfers in.</p>
-                                <button type="button" class="dgb-chip dgb-chip--goud" wire:click="receive" wire:loading.attr="disabled">{{ $naturel ? 'Naturel oliebollen zijn binnen' : 'Oliebollen zijn binnen' }}</button>
+                                <button type="button" class="dgb-chip dgb-chip--goud" wire:click="receive" wire:loading.attr="disabled">{{ $binnenKnop }}</button>
+                            </div>
+                        @elseif ($state === 'klaar' && $ranksOnly)
+                            <div class="dgb-card flex flex-wrap items-end gap-6 p-6">
+                                @if ($uitkomst['grade'] ?? null)
+                                    <div><p class="text-[0.7rem] font-extrabold tracking-[0.14em] text-gedempt uppercase">Cijfer</p><p class="font-kop text-[3rem] leading-none font-bold text-espresso">{{ $grade($uitkomst['grade']) }}</p></div>
+                                @endif
+                                @if ($uitkomst['points'] ?? null)
+                                    <div><p class="text-[0.7rem] font-extrabold tracking-[0.14em] text-gedempt uppercase">Totaal</p><p class="text-[1.3rem] font-bold text-espresso">{{ PersonalReport::number($uitkomst['points']) }} <span class="text-[0.85rem] font-normal text-gedempt">van {{ $maximum }}</span></p></div>
+                                @endif
+                                <p class="min-w-0 flex-1 text-[0.85rem] text-espresso">{{ $round === SampleRound::TieBreak ? 'De beslisronde ligt vast. Zodra iedereen uit deze gelijke stand geproefd is, staat de volgorde vast.' : 'De finale ligt vast. Het cijfer telt mee voor de landelijke lijst.' }}</p>
                             </div>
                         @elseif ($state === 'klaar')
                             <div class="dgb-card p-6">
@@ -185,7 +243,7 @@
                                         $ingevuld = collect($criteria)->filter(fn (array $criterion): bool => is_numeric($kaart['scores'][$criterion['code']] ?? null));
                                         $totaal = (int) $ingevuld->sum(fn (array $criterion): int => (int) $kaart['scores'][$criterion['code']]);
                                     @endphp
-                                    <div wire:key="kaart-{{ $entry->ulid }}-{{ $naturel ? 'naturel' : 'krenten' }}-{{ $code }}" class="flex flex-col gap-4"
+                                    <div wire:key="kaart-{{ $entry->ulid }}-{{ $productKey }}-{{ $code }}" class="flex flex-col gap-4"
                                         x-data="{ totaal: {{ $totaal }}, ingevuld: {{ $ingevuld->count() }}, reken() { const v = [...$el.querySelectorAll('[data-score]')].map(i => i.value.trim()).filter(x => x !== ''); this.ingevuld = v.length; this.totaal = v.reduce((s, x) => s + (parseInt(x, 10) || 0), 0); }, cijfer() { return this.ingevuld === {{ count($criteria) }} ? (this.totaal / {{ max($maximum, 1) / 10 }}).toFixed(1).replace('.', ',') : '–'; } }">
                                         @if ($this->pending()->count() > 1)
                                             <p class="text-[0.95rem] font-extrabold text-espresso">Jurylid {{ $code }}</p>
@@ -207,16 +265,20 @@
                                                             class="w-24 rounded-xl border border-espresso/15 bg-white px-3 py-2 text-right text-[1.1rem] font-bold text-espresso tabular-nums">
                                                         <span class="w-10 text-[0.85rem] text-gedempt">/ {{ $criterion['max'] }}</span>
                                                     </span>
-                                                    <input type="text" maxlength="70" placeholder="Opmerking (optioneel)" aria-label="Opmerking bij {{ $criterion['name'] }}"
-                                                        wire:model.live.blur="cards.{{ $code }}.remarks.{{ $criterion['code'] }}" class="{{ $veld }} min-w-[12rem] flex-[2]">
+                                                    @unless ($ranksOnly)
+                                                        <input type="text" maxlength="70" placeholder="Opmerking (optioneel)" aria-label="Opmerking bij {{ $criterion['name'] }}"
+                                                            wire:model.live.blur="cards.{{ $code }}.remarks.{{ $criterion['code'] }}" class="{{ $veld }} min-w-[12rem] flex-[2]">
+                                                    @endunless
                                                 </div>
                                             @endforeach
                                         </div>
 
-                                        <div class="grid gap-4 md:grid-cols-2">
-                                            <label class="dgb-card flex flex-col gap-2 p-5"><span class="text-[0.72rem] font-extrabold tracking-[0.12em] text-goud-tekst uppercase">★ Wat al goud is</span><textarea rows="3" maxlength="260" wire:model.live.blur="cards.{{ $code }}.strengths" class="{{ $veld }}"></textarea></label>
-                                            <label class="dgb-card flex flex-col gap-2 p-5"><span class="text-[0.72rem] font-extrabold tracking-[0.12em] text-goud-tekst uppercase">◆ Op weg naar goud</span><textarea rows="3" maxlength="260" wire:model.live.blur="cards.{{ $code }}.opportunities" class="{{ $veld }}"></textarea></label>
-                                        </div>
+                                        @unless ($ranksOnly)
+                                            <div class="grid gap-4 md:grid-cols-2">
+                                                <label class="dgb-card flex flex-col gap-2 p-5"><span class="text-[0.72rem] font-extrabold tracking-[0.12em] text-goud-tekst uppercase">★ Wat al goud is</span><textarea rows="3" maxlength="260" wire:model.live.blur="cards.{{ $code }}.strengths" class="{{ $veld }}"></textarea></label>
+                                                <label class="dgb-card flex flex-col gap-2 p-5"><span class="text-[0.72rem] font-extrabold tracking-[0.12em] text-goud-tekst uppercase">◆ Op weg naar goud</span><textarea rows="3" maxlength="260" wire:model.live.blur="cards.{{ $code }}.opportunities" class="{{ $veld }}"></textarea></label>
+                                            </div>
+                                        @endunless
                                     </div>
                                 @empty
                                     <div class="dgb-card p-5 text-[0.88rem] text-espresso">Alle kaarten voor dit monster staan er al in. Klik op "Definitief maken" om het cijfer vast te leggen.</div>
@@ -234,7 +296,9 @@
                                         @if ($concept !== null)
                                             <button type="button" class="dgb-chip" wire:click="discardDraft" wire:confirm="Alles wissen wat je voor deze bakker hebt ingevuld?" wire:loading.attr="disabled">Invoer wissen</button>
                                         @endif
-                                        <button type="button" class="dgb-chip" wire:click="openTab('rapport')">Rapport bekijken →</button>
+                                        @unless ($ranksOnly)
+                                            <button type="button" class="dgb-chip" wire:click="openTab('rapport')">Rapport bekijken →</button>
+                                        @endunless
                                         <button type="button" class="dgb-chip dgb-chip--goud" wire:click="makeFinal" wire:confirm="{{ $definitief }}" wire:loading.attr="disabled">Definitief maken</button>
                                     </div>
                                 </div>
@@ -242,8 +306,15 @@
                         @endif
                     @endif
 
+                    @if ($ranksOnly && $this->tab !== 'beoordelen')
+                        <div class="dgb-card dgb-empty">
+                            <p class="text-[0.95rem] font-bold text-espresso">Bij de {{ $round === SampleRound::TieBreak ? 'beslisronde' : 'finale' }} hoort geen rapport, certificaat of mail</p>
+                            <p class="text-[0.8rem] text-gedempt">Kies hierboven "Krentenbol" voor het rapport en het certificaat van deze bakker.</p>
+                        </div>
+                    @endif
+
                     {{-- Tab 2: rapport --}}
-                    @if ($this->tab === 'rapport')
+                    @if ($this->tab === 'rapport' && ! $ranksOnly)
                         @if ($rapport === null && $this->conceptReady())
                             <div class="dgb-card flex flex-wrap items-center gap-3 p-4">
                                 <p class="min-w-0 flex-1 text-[0.88rem] text-espresso"><strong>Dit is het concept.</strong> Klopt het? Maak het dan definitief. Klopt er iets niet? Pas het aan bij Beoordelen.</p>
@@ -269,7 +340,7 @@
                     @endif
 
                     {{-- Tab 3: certificaat --}}
-                    @if ($this->tab === 'certificaat')
+                    @if ($this->tab === 'certificaat' && ! $ranksOnly)
                         @if ($this->blind)
                             <div class="dgb-card dgb-empty"><p class="text-[0.95rem] font-bold text-espresso">Op het certificaat staat de naam van de bakker</p><p class="text-[0.8rem] text-gedempt">Zet links "Blind keuren" uit om het te bekijken.</p></div>
                         @elseif (! $this->hasCertificate())
@@ -282,7 +353,7 @@
                     @endif
 
                     {{-- Tab 4: e-mail --}}
-                    @if ($this->tab === 'mail')
+                    @if ($this->tab === 'mail' && ! $ranksOnly)
                         <div class="dgb-card flex flex-col items-start gap-3 p-6">
                             @if ($rapport === null && $this->conceptReady() && $this->mayViewReports())
                                 <p class="text-[1.05rem] font-extrabold text-espresso">Definitief maken en mailen</p>

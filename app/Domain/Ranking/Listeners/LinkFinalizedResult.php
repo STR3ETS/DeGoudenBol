@@ -15,6 +15,7 @@ use App\Domain\Ranking\Enums\TieBreakStatus;
 use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Domain\Ranking\Models\Finalist;
 use App\Domain\Ranking\Models\PublicationItem;
+use App\Domain\Ranking\Models\RankingSnapshot;
 use App\Domain\Ranking\Models\TieBreakRound;
 use App\Domain\Ranking\Services\PublicationSchedule;
 use App\Domain\Testing\Enums\SampleRound;
@@ -188,7 +189,10 @@ final class LinkFinalizedResult
 
         $this->audit->record('tie_break.decided', $round, ['order' => $round->outcome_order], null);
 
-        ($this->recompute)($entry->edition, $entry->province_id);
+        // Is de lijst van deze provincie nog niet openbaar, dan neemt de bevriezing de uitkomst mee.
+        if (RankingSnapshot::latestForProvince($entry->edition_id, $entry->province_id) !== null) {
+            ($this->recompute)($entry->edition, $entry->province_id);
+        }
     }
 
     private function linkFinal(Entry $entry, Result $result): void

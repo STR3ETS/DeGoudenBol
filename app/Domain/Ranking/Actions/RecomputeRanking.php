@@ -28,9 +28,12 @@ final class RecomputeRanking
         private readonly RankingEngineV2026 $engine,
     ) {}
 
-    public function __invoke(Edition $edition, int $provinceId, ?PublicationBatch $batch = null, SnapshotStatus $status = SnapshotStatus::Provisional, ?CarbonInterface $publishedAt = null, bool $publish = true): RankingSnapshot
+    /**
+     * @param  bool  $includeApproved  Ook goedgekeurde uitslagen die nog op hun publicatiemoment wachten (alleen bij de bevriezing).
+     */
+    public function __invoke(Edition $edition, int $provinceId, ?PublicationBatch $batch = null, SnapshotStatus $status = SnapshotStatus::Provisional, ?CarbonInterface $publishedAt = null, bool $publish = true, bool $includeApproved = false): RankingSnapshot
     {
-        $data = $this->provincial($edition, $provinceId);
+        $data = $this->provincial($edition, $provinceId, $includeApproved);
 
         $snapshot = $this->store($edition, "province:{$provinceId}", $provinceId, SampleRound::Provincial, $data, $batch, $status, $publish ? ($publishedAt ?? now()) : null);
 
@@ -42,13 +45,13 @@ final class RecomputeRanking
     /**
      * Berekent de provinciale lijst zonder hem op te slaan (voor controle en bevriezing).
      */
-    public function provincial(Edition $edition, int $provinceId): RankingSnapshotData
+    public function provincial(Edition $edition, int $provinceId, bool $includeApproved = false): RankingSnapshotData
     {
         $previous = RankingSnapshot::latestForProvince($edition->getKey(), $provinceId);
         $previousPositions = $previous?->positions()->pluck('position', 'entry_id')->all() ?? [];
 
         return $this->engine->compute(
-            $this->inputs->forProvince($edition, $provinceId),
+            $this->inputs->forProvince($edition, $provinceId, $includeApproved),
             $edition->settings,
             $previousPositions,
             $this->inputs->resolvedOrdersFor($edition, $provinceId),
@@ -105,7 +108,10 @@ final class RecomputeRanking
     /**
      * Voor iedere groep die een beslissende beoordeling nodig heeft bestaat precies één open beslisronde.
      */
-    private function syncTieBreakRounds(Edition $edition, int $provinceId, RankingSnapshotData $data): void
+    /**
+     * Zet voor iedere gedeelde plaats die een beslissende beoordeling nodig heeft een beslisronde klaar.
+     */
+    public function syncTieBreakRounds(Edition $edition, int $provinceId, RankingSnapshotData $data): void
     {
         $groups = collect($data->positions)
             ->filter(fn (RankedPosition $position) => $position->needsTieBreak)

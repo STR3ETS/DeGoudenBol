@@ -11,10 +11,13 @@ use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Ranking\Actions\PublishPersonalReport;
 use App\Domain\Ranking\Models\ConfidentialReport;
+use App\Domain\Ranking\Models\Finalist;
 use App\Domain\Ranking\Models\JudgingDraft;
+use App\Domain\Ranking\Models\TieBreakRound;
 use App\Domain\Testing\Actions\FinalizeResult;
 use App\Domain\Testing\Actions\QueueSamplesForPanel;
 use App\Domain\Testing\Enums\SampleRound;
+use App\Domain\Testing\Models\Result;
 use App\Domain\Testing\Models\Sample;
 use App\Domain\Testing\Models\ServingAssignment;
 use App\Filament\Resources\ConfidentialReports\ConfidentialReportResource;
@@ -49,12 +52,26 @@ use Throwable;
  * De naturel is een tweede monster met een eigen testnummer, eigen kaarten en een eigen rapport; hij
  * telt niet mee voor de ranglijst en verandert de status van de inschrijving niet.
  *
+ * Beslisronde en finale (dec 2026): staan twee bakkers na alle regels gelijk op plaats 1 of op de grens
+ * van de Top 10, dan komt bij hen de keuze "Beslisronde"; bij iedere provinciewinnaar komt na de
+ * bevriezing "Finale". Dat zijn nieuwe monsters met een eigen nummer (B01, F01) en zonder rapport: de
+ * beslisronde bepaalt alleen de onderlinge volgorde, de finale de landelijke top.
+ *
+ * "Alles definitief maken" legt in één keer alle complete concepten van krentenbol en naturel vast
+ * (zonder te mailen), in porties, zodat een verzoek niet te lang duurt.
+ *
  * Wie hier keurt, ziet welke bakker bij welk testnummer hoort. Het scherm is er daarom alleen voor wie
  * de kluis mag inzien én scores mag invoeren; iedere inzage wordt vastgelegd. Namen staan standaard uit.
  */
 class Judging extends Page
 {
     public const array TABS = ['beoordelen' => 'Beoordelen', 'rapport' => 'Rapport', 'certificaat' => 'Certificaat', 'mail' => 'E-mail'];
+
+    /** De keuringen die een bakker kan hebben; welke er gelden, hangt af van de bakker. */
+    public const array PRODUCTS = ['krenten' => 'Krentenbol', 'naturel' => 'Naturel', 'beslisronde' => 'Beslisronde', 'finale' => 'Finale'];
+
+    /** Zo lang mag "Alles definitief maken" per klik doorwerken; daarna volgt de rest met een volgende klik. */
+    private const int BULK_SECONDS = 20;
 
     /** Aantal oliebollen dat het systeem vastlegt als hier wordt binnengemeld (het vaste aantal per deelname). */
     private const int DEFAULT_PIECE_COUNT = 20;
@@ -77,9 +94,12 @@ class Judging extends Page
     #[Url(as: 'tab')]
     public string $tab = 'beoordelen';
 
-    /** Welke keuring van de bakker open staat: "krenten" (het hoofdproduct) of "naturel" (de extra test). */
+    /** Welke keuring van de bakker open staat: "krenten" (het hoofdproduct), "naturel", "beslisronde" of "finale". */
     #[Url(as: 'product')]
     public string $product = 'krenten';
+
+    /** Welke bakkers de lijst toont: "alle", of alleen die in de beslisronde of de finale ("finale"). */
+    public string $filter = 'alle';
 
     /** Namen verbergen: de lijst en het scherm tonen alleen de deelnemercode. */
     #[Session]
@@ -146,7 +166,7 @@ class Judging extends Page
     /**
      * De bakkers van deze editie die betaald hebben, met waar ze staan in de keuring.
      *
-     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int, plain: ?array{grade: ?float, concept: ?float, filled: int}}>
+     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int, plain: ?array{grade: ?float, concept: ?float, filled: int}, tiebreak: ?string, final: ?array{grade: ?float}}>
      */
     #[Computed]
     public function rows(): array
@@ -159,13 +179,15 @@ class Judging extends Page
 
         $criteria = $this->criteria();
         $decimals = $edition->settings->roundingDecimals;
+        $tieBreaks = $this->tieBreakRounds();
+        $finalists = $this->finalists();
 
         $rows = Entry::query()
             ->where('edition_id', $edition->getKey())
             ->whereIn('status', [...self::waitingStatuses(), ...self::openStatuses(), ...self::doneStatuses()])
             ->with(['province', 'publicationItems', 'judgingDraft', 'plainDraft', 'plainReport'])
             ->get()
-            ->map(function (Entry $entry) use ($criteria, $decimals): array {
+            ->map(function (Entry $entry) use ($criteria, $decimals, $tieBreaks, $finalists): array {
                 $state = self::state($entry);
                 $draft = $state === 'open' ? $entry->judgingDraft : null;
 
@@ -183,6 +205,8 @@ class Judging extends Page
                         'concept' => $entry->plainReport === null ? $entry->plainDraft?->grade($criteria, $decimals) : null,
                         'filled' => $entry->plainReport === null ? ($entry->plainDraft?->filled($criteria) ?? 0) : 0,
                     ],
+                    'tiebreak' => self::tieBreakState($entry, $tieBreaks),
+                    'final' => $finalists->has($entry->getKey()) ? ['grade' => self::finalGrade($entry)] : null,
                 ];
             });
 
@@ -190,6 +214,10 @@ class Judging extends Page
 
         if ($needle !== '') {
             $rows = $rows->filter(fn (array $row): bool => str_contains(mb_strtolower($row['code'].' '.$row['province'].' '.($this->blind ? '' : $row['name'])), $needle));
+        }
+
+        if ($this->filter === 'finale') {
+            $rows = $rows->filter(fn (array $row): bool => $row['tiebreak'] !== null || $row['final'] !== null);
         }
 
         return ($this->sort === 'cijfer'
@@ -205,6 +233,69 @@ class Judging extends Page
         $rows = collect($this->rows);
 
         return ['done' => $rows->where('state', 'klaar')->count(), 'total' => $rows->count()];
+    }
+
+    /**
+     * De beslisrondes van deze editie (gelijke stand op plaats 1 of op de grens van de Top 10).
+     *
+     * @return Collection<int, TieBreakRound>
+     */
+    #[Computed]
+    public function tieBreakRounds(): Collection
+    {
+        $edition = Edition::current();
+
+        return $edition === null ? collect() : TieBreakRound::query()->where('edition_id', $edition->getKey())->get();
+    }
+
+    /**
+     * De finalisten die meedoen, per inschrijving.
+     *
+     * @return Collection<int, Finalist>
+     */
+    #[Computed]
+    public function finalists(): Collection
+    {
+        $edition = Edition::current();
+
+        return $edition === null ? collect() : Finalist::query()->where('edition_id', $edition->getKey())->participating()->get()->keyBy('entry_id');
+    }
+
+    /**
+     * Zijn er een beslisronde of finalisten? Dan kan de lijst alleen die bakkers tonen.
+     */
+    public function hasRankingRounds(): bool
+    {
+        return $this->tieBreakRounds()->isNotEmpty() || $this->finalists()->isNotEmpty();
+    }
+
+    /**
+     * De complete concepten van krentenbol en naturel die nog definitief moeten.
+     *
+     * @return Collection<int, JudgingDraft>
+     */
+    #[Computed]
+    public function readyDrafts(): Collection
+    {
+        $edition = Edition::current();
+        $criteria = $this->criteria();
+
+        if ($edition === null || $criteria === []) {
+            return collect();
+        }
+
+        return JudgingDraft::query()
+            ->whereIn('round', [SampleRound::Provincial->value, SampleRound::Plain->value])
+            ->whereHas('entry', fn ($query) => $query->where('edition_id', $edition->getKey()))
+            ->with(['entry.plainReport', 'entry.edition'])
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (JudgingDraft $draft): bool => $draft->isComplete($criteria) && match ($draft->round) {
+                SampleRound::Provincial => self::state($draft->entry) === 'open',
+                SampleRound::Plain => $draft->entry->plain_addon && $draft->entry->plainReport === null,
+                default => false,
+            })
+            ->values();
     }
 
     #[Computed]
@@ -224,11 +315,84 @@ class Judging extends Page
     }
 
     /**
-     * De ronde van de keuring die open staat. Naturel alleen bij een bakker die de extra test kocht.
+     * De keuringen die deze bakker heeft: altijd de krentenbol, de naturel als hij die kocht, een
+     * beslisronde bij een gelijke stand en de finale als hij provinciewinnaar is.
+     *
+     * @return array<string, string>
+     */
+    public function products(): array
+    {
+        $entry = $this->current();
+
+        if ($entry === null) {
+            return [];
+        }
+
+        return array_filter(self::PRODUCTS, fn (string $label, string $key): bool => match ($key) {
+            'naturel' => (bool) $entry->plain_addon,
+            'beslisronde' => self::tieBreakFor($entry, $this->tieBreakRounds()) !== null,
+            'finale' => $this->finalists()->has($entry->getKey()),
+            default => true,
+        }, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * De ronde van de keuring die open staat. Een keuring die deze bakker niet heeft, wordt de krentenbol.
      */
     public function round(): SampleRound
     {
-        return $this->product === 'naturel' && $this->current()?->plain_addon ? SampleRound::Plain : SampleRound::Provincial;
+        return match (array_key_exists($this->product, $this->products()) ? $this->product : 'krenten') {
+            'naturel' => SampleRound::Plain,
+            'beslisronde' => SampleRound::TieBreak,
+            'finale' => SampleRound::Final,
+            default => SampleRound::Provincial,
+        };
+    }
+
+    /**
+     * Beslisronde en finale bepalen alleen een volgorde: geen rapport, geen certificaat, geen mail.
+     */
+    public function ranksOnly(): bool
+    {
+        return in_array($this->round(), [SampleRound::TieBreak, SampleRound::Final], true);
+    }
+
+    /**
+     * De beslisronde van deze bakker, als hij in een gelijke stand zit.
+     */
+    public function tieBreak(): ?TieBreakRound
+    {
+        $entry = $this->current();
+
+        return $entry === null ? null : self::tieBreakFor($entry, $this->tieBreakRounds());
+    }
+
+    /**
+     * De uitkomst van de beslisronde of finale zodra die vastligt.
+     *
+     * @return array{grade: ?float, points: ?float}|null
+     */
+    public function roundOutcome(): ?array
+    {
+        $entry = $this->current();
+
+        if ($entry === null) {
+            return null;
+        }
+
+        if ($this->round() === SampleRound::TieBreak) {
+            $score = $this->tieBreak()?->scores[$entry->getKey()] ?? null;
+
+            return $score === null ? null : ['grade' => null, 'points' => round((float) $score['total_raw'], 1)];
+        }
+
+        if ($this->round() === SampleRound::Final) {
+            $snapshot = $entry->publicationItems->filter(fn ($item): bool => $item->round === SampleRound::Final)->sortByDesc('id')->first()?->result_snapshot;
+
+            return $snapshot === null ? null : ['grade' => (float) $snapshot['total'], 'points' => round((float) $snapshot['total_raw'], 1)];
+        }
+
+        return null;
     }
 
     /**
@@ -243,14 +407,18 @@ class Judging extends Page
             return null;
         }
 
-        if ($this->round() !== SampleRound::Plain) {
-            return self::state($entry);
-        }
-
-        return match (true) {
-            $entry->plainReport !== null => 'klaar',
-            $this->sample() !== null => 'open',
-            default => 'wacht',
+        return match ($this->round()) {
+            SampleRound::Provincial => self::state($entry),
+            SampleRound::Plain => match (true) {
+                $entry->plainReport !== null => 'klaar',
+                $this->sample() !== null => 'open',
+                default => 'wacht',
+            },
+            default => match (true) {
+                $this->roundOutcome() !== null || EntryScoring::hasFinishedSample($entry, $this->round()) => 'klaar',
+                $this->sample() !== null => 'open',
+                default => 'wacht',
+            },
         };
     }
 
@@ -359,11 +527,11 @@ class Judging extends Page
     }
 
     /**
-     * Wisselt tussen de keuring van de krentenbol en die van de naturel.
+     * Wisselt tussen de keuringen van de bakker: krentenbol, naturel, beslisronde of finale.
      */
     public function chooseProduct(string $product): void
     {
-        $this->product = $product === 'naturel' ? 'naturel' : 'krenten';
+        $this->product = array_key_exists($product, $this->products()) ? $product : 'krenten';
         $this->tab = 'beoordelen';
         $this->forgetSelection();
         $this->loadWork();
@@ -399,6 +567,12 @@ class Judging extends Page
         unset($this->rows);
     }
 
+    public function showOnly(string $filter): void
+    {
+        $this->filter = $filter === 'finale' ? 'finale' : 'alle';
+        unset($this->rows);
+    }
+
     public function sortBy(string $sort): void
     {
         $this->sort = $sort === 'cijfer' ? 'cijfer' : 'code';
@@ -419,7 +593,12 @@ class Judging extends Page
         }
 
         try {
-            $notes = $round === SampleRound::Plain ? 'Naturel binnengemeld bij de keuring.' : 'Binnengemeld bij de keuring.';
+            $notes = match ($round) {
+                SampleRound::Plain => 'Naturel binnengemeld bij de keuring.',
+                SampleRound::TieBreak => 'Beslisronde: binnengemeld bij de keuring.',
+                SampleRound::Final => 'Finale: binnengemeld bij de keuring.',
+                default => 'Binnengemeld bij de keuring.',
+            };
             $sample = $receive($entry, new IntakeData(pieceCount: self::DEFAULT_PIECE_COUNT, notes: $notes), auth()->user(), $round, notify: false);
             $sample = $assign($sample, auth()->user());
             $queue([$sample]);
@@ -472,15 +651,7 @@ class Judging extends Page
         }
 
         try {
-            $pending = $this->pending();
-
-            if ($pending->isNotEmpty()) {
-                $cards = $pending->mapWithKeys(fn (ServingAssignment $assignment): array => [$assignment->getKey() => $this->cards[$assignment->panelist->display_code] ?? []])->all();
-
-                ScoreEntry::save($sample, ['tested_on' => $this->testedOn, 'cards' => $cards], auth()->user());
-            }
-
-            $result = $finalize($sample->refresh(), auth()->user());
+            $result = $this->finalizeSample($entry, $round, $sample, $this->pending(), $this->cards, $this->testedOn, $finalize);
         } catch (InvalidArgumentException $exception) {
             Notification::make()->title('Nog niet definitief')->body($exception->getMessage())->warning()->send();
 
@@ -492,7 +663,85 @@ class Judging extends Page
             return false;
         }
 
-        $remarks = JudgingDraft::remarksFrom($this->cards);
+        $ranksOnly = $this->ranksOnly();
+
+        $this->forgetSelection();
+        unset($this->rows, $this->readyDrafts, $this->tieBreakRounds, $this->finalists);
+        $this->loadWork();
+        $this->tab = $ranksOnly ? 'beoordelen' : 'rapport';
+
+        Notification::make()->title("Definitief. Het cijfer is {$result->formattedTotal()}.")->success()->send();
+
+        return true;
+    }
+
+    /**
+     * Legt alle complete concepten van krentenbol en naturel vast, zonder te mailen. Wat niet binnen de
+     * tijd past, volgt bij een volgende klik.
+     */
+    public function finalizeAll(FinalizeResult $finalize): void
+    {
+        $started = microtime(true);
+        $done = 0;
+        $failed = [];
+
+        foreach ($this->readyDrafts() as $draft) {
+            if (microtime(true) - $started > self::BULK_SECONDS) {
+                break;
+            }
+
+            $entry = $draft->entry;
+            $sample = EntryScoring::sample($entry, $draft->round);
+
+            if ($sample === null) {
+                $failed[] = self::code($entry).': geen open monster';
+
+                continue;
+            }
+
+            try {
+                $this->finalizeSample($entry, $draft->round, $sample, ScoreEntry::pending($sample), $draft->cards, $draft->tested_on?->toDateString() ?? DutchTime::display(now())->toDateString(), $finalize);
+                $done++;
+            } catch (Throwable $exception) {
+                $failed[] = self::code($entry).($draft->round === SampleRound::Plain ? ' (naturel)' : '').': '.$exception->getMessage();
+            }
+        }
+
+        $this->forgetSelection();
+        unset($this->rows, $this->readyDrafts);
+        $this->loadWork();
+
+        $left = $this->readyDrafts()->count() - count($failed);
+        $body = collect([
+            $left > 0 ? "Nog {$left} te gaan: klik nog een keer op \"Alles definitief maken\"." : null,
+            $failed !== [] ? 'Niet gelukt: '.implode('; ', $failed) : null,
+        ])->filter()->implode(' ');
+
+        Notification::make()
+            ->title($done === 1 ? '1 keuring is definitief.' : "{$done} keuringen zijn definitief.")
+            ->body($body !== '' ? $body : 'Er wordt niets gemaild; dat doe je per bakker bij E-mail.')
+            ->{$failed === [] ? 'success' : 'warning'}()
+            ->persistent()
+            ->send();
+    }
+
+    /**
+     * Maakt van een concept scorekaarten en legt de uitslag vast; de opmerkingen gaan mee naar het rapport.
+     *
+     * @param  Collection<int, ServingAssignment>  $pending
+     * @param  array<string, mixed>  $cards  Het concept, per jurycode.
+     */
+    private function finalizeSample(Entry $entry, SampleRound $round, Sample $sample, Collection $pending, array $cards, string $testedOn, FinalizeResult $finalize): Result
+    {
+        if ($pending->isNotEmpty()) {
+            $byAssignment = $pending->mapWithKeys(fn (ServingAssignment $assignment): array => [$assignment->getKey() => $cards[$assignment->panelist->display_code] ?? []])->all();
+
+            ScoreEntry::save($sample, ['tested_on' => $testedOn, 'cards' => $byAssignment], auth()->user());
+        }
+
+        $result = $finalize($sample->refresh(), auth()->user());
+
+        $remarks = JudgingDraft::remarksFrom($cards);
 
         if ($remarks !== []) {
             ConfidentialReport::query()->where('entry_id', $entry->getKey())->where('round', $round)->first()?->forceFill(['criterion_remarks' => $remarks])->save();
@@ -500,14 +749,7 @@ class Judging extends Page
 
         JudgingDraft::query()->where('entry_id', $entry->getKey())->where('round', $round)->delete();
 
-        $this->forgetSelection();
-        $this->loadWork();
-        unset($this->rows);
-        $this->tab = 'rapport';
-
-        Notification::make()->title("Definitief. Het cijfer is {$result->formattedTotal()}.")->success()->send();
-
-        return true;
+        return $result;
     }
 
     /**
@@ -593,6 +835,39 @@ class Judging extends Page
     private static function doneStatuses(): array
     {
         return [EntryStatus::Linked, EntryStatus::Published, EntryStatus::Confidential];
+    }
+
+    /**
+     * De beslisronde waar deze bakker in zit, als die er is.
+     *
+     * @param  Collection<int, TieBreakRound>  $rounds
+     */
+    private static function tieBreakFor(Entry $entry, Collection $rounds): ?TieBreakRound
+    {
+        return $rounds->first(fn (TieBreakRound $round): bool => in_array($entry->getKey(), array_map('intval', $round->entry_ids), true));
+    }
+
+    /**
+     * "open" zolang de bakker in de beslisronde nog geproefd moet worden, "klaar" als zijn uitkomst er is.
+     *
+     * @param  Collection<int, TieBreakRound>  $rounds
+     */
+    private static function tieBreakState(Entry $entry, Collection $rounds): ?string
+    {
+        $round = self::tieBreakFor($entry, $rounds);
+
+        return match (true) {
+            $round === null => null,
+            isset(($round->scores ?? [])[$entry->getKey()]) => 'klaar',
+            default => 'open',
+        };
+    }
+
+    private static function finalGrade(Entry $entry): ?float
+    {
+        $item = $entry->publicationItems->filter(fn ($item): bool => $item->round === SampleRound::Final)->sortByDesc('id')->first();
+
+        return isset($item?->result_snapshot['total']) ? (float) $item->result_snapshot['total'] : null;
     }
 
     private static function grade(Entry $entry): ?float

@@ -18,19 +18,24 @@ use Illuminate\Support\Collection;
 /**
  * Verzamelt de invoer voor de rankingengine: per gepubliceerde deelnemer de laatst gepubliceerde
  * uitslag. Betaalstatus en sponsoring komen hier nooit langs.
+ *
+ * Voor de bevriezing tellen ook uitslagen mee waarvan de publicatie al door twee mensen is goedgekeurd
+ * maar die op hun publicatiemoment wachten (verzoek Bennie, dec 2026: bevriezen, beslisronde en finale
+ * vóór de publicatiedag, zodat alles op dat moment tegelijk openbaar wordt).
  */
 final class RankingInputs
 {
     /**
      * @return list<RankedEntry>
      */
-    public function forProvince(Edition $edition, int $provinceId): array
+    public function forProvince(Edition $edition, int $provinceId, bool $includeApproved = false): array
     {
-        $items = $this->latestPublishedItems($edition, SampleRound::Provincial)->where('province_id', $provinceId);
+        $items = $this->latestPublishedItems($edition, SampleRound::Provincial, $includeApproved)->where('province_id', $provinceId);
 
+        // Een goedgekeurde uitslag die nog op publicatie wacht, hoort bij een gekoppelde inschrijving.
         $published = Entry::query()
             ->whereIn('id', $items->pluck('entry_id'))
-            ->where('status', EntryStatus::Published)
+            ->whereIn('status', $includeApproved ? [EntryStatus::Published, EntryStatus::Linked] : [EntryStatus::Published])
             ->pluck('id')
             ->all();
 
@@ -78,12 +83,14 @@ final class RankingInputs
     /**
      * @return Collection<int, PublicationItem>
      */
-    private function latestPublishedItems(Edition $edition, SampleRound $round): Collection
+    private function latestPublishedItems(Edition $edition, SampleRound $round, bool $includeApproved = false): Collection
     {
+        $statuses = $includeApproved ? [BatchStatus::Published, BatchStatus::Approved] : [BatchStatus::Published];
+
         return PublicationItem::query()
             ->where('round', $round->value)
             ->where('visibility', ItemVisibility::Public)
-            ->whereHas('batch', fn ($query) => $query->where('edition_id', $edition->getKey())->where('status', BatchStatus::Published))
+            ->whereHas('batch', fn ($query) => $query->where('edition_id', $edition->getKey())->whereIn('status', $statuses))
             ->with('batch')
             ->get()
             ->sortByDesc(fn (PublicationItem $item) => [$item->batch->published_at?->timestamp ?? 0, $item->getKey()])
