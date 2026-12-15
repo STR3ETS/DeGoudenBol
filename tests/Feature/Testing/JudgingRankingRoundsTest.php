@@ -3,6 +3,7 @@
 namespace Tests\Feature\Testing;
 
 use App\Domain\Edition\Enums\EditionStatus;
+use App\Domain\Edition\Models\Province;
 use App\Domain\Participants\Actions\RegisterEntry;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
@@ -96,6 +97,46 @@ class JudgingRankingRoundsTest extends TestCase
         Notification::assertNotSentTo($this->first->company->owners(), ReportAvailableNotification::class);
 
         $screen->assertDontSee('Alles definitief maken');
+    }
+
+    #[Test]
+    public function a_wrong_province_is_corrected_until_the_result_is_submitted(): void
+    {
+        $drenthe = Province::query()->where('slug', 'drenthe')->firstOrFail();
+
+        $screen = Livewire::actingAs($this->operator)->test(Judging::class);
+        $this->judge($screen, $this->first, 20);
+        $this->judge($screen, $this->second, 16);
+        $screen->call('finalizeAll');
+
+        // Beide staan in Gelderland; de eerste staat bovenaan.
+        $gelderland = collect($screen->instance()->leaders())->firstWhere('province', 'Gelderland');
+        $this->assertSame([$this->first->ulid], array_column($gelderland['leaders'], 'ulid'));
+
+        // De kraam van de eerste staat in Drenthe: de provincie en zijn klaarstaande uitslag gaan mee.
+        $screen->call('select', $this->first->ulid)
+            ->assertSee('Provincie wijzigen')
+            ->set('provinceChoice', (string) $drenthe->getKey())
+            ->call('changeProvince')
+            ->assertNotified('Deze bakker staat nu in Drenthe.');
+
+        $this->assertSame($drenthe->getKey(), $this->first->refresh()->province_id);
+        $this->assertSame($drenthe->getKey(), PublicationItem::query()->where('entry_id', $this->first->getKey())->sole()->province_id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'entry.province_changed']);
+
+        $leaders = collect($screen->instance()->leaders());
+        $this->assertSame([$this->first->ulid], array_column($leaders->firstWhere('province', 'Drenthe')['leaders'], 'ulid'));
+        $this->assertSame([$this->second->ulid], array_column($leaders->firstWhere('province', 'Gelderland')['leaders'], 'ulid'));
+
+        // Is de uitslag ingediend, dan kan het niet meer.
+        PublicationBatch::query()->sole()->forceFill(['status' => BatchStatus::PendingApproval])->save();
+
+        $screen->call('select', $this->first->ulid)
+            ->set('provinceChoice', (string) $this->second->province_id)
+            ->call('changeProvince')
+            ->assertNotified('Provincie niet gewijzigd');
+
+        $this->assertSame($drenthe->getKey(), $this->first->refresh()->province_id);
     }
 
     #[Test]

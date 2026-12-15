@@ -158,14 +158,21 @@ class RegistrationStatusAndWebhookTest extends TestCase
         $user = $entry->company->users()->first();
 
         $url = app(MagicLinkService::class)->url($user);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-        $this->get($url)->assertRedirect(route('portaal.dashboard'));
+        // Een linkscanner van een mailprogramma opent de link vooraf: dat mag hem niet opgebruiken.
+        $this->head($url)->assertOk();
+        $this->get($url)->assertOk()->assertSee('Inloggen');
+        $this->assertGuest('participant');
+
+        $this->post(route('portaal.magic.gebruiken'), ['token' => $query['token']])->assertRedirect(route('portaal.dashboard'));
         $this->assertAuthenticatedAs($user, 'participant');
         $this->assertNotNull($user->refresh()->last_login_at);
 
         auth('participant')->logout();
 
         $this->get($url)->assertRedirect(route('portaal.inloggen'));
+        $this->post(route('portaal.magic.gebruiken'), ['token' => $query['token']])->assertRedirect(route('portaal.inloggen'));
         $this->assertGuest('participant');
     }
 }

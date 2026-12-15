@@ -3,13 +3,17 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Edition\Models\Edition;
+use App\Domain\Edition\Models\Province;
 use App\Domain\Edition\Models\ScoringModel;
 use App\Domain\Intake\Actions\AssignSampleNumber;
 use App\Domain\Intake\Actions\ReceiveSample;
 use App\Domain\Intake\Data\IntakeData;
+use App\Domain\Participants\Actions\ChangeEntryProvince;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Ranking\Actions\PublishPersonalReport;
+use App\Domain\Ranking\Data\RankedEntry;
+use App\Domain\Ranking\Engine\RankingEngineV2026;
 use App\Domain\Ranking\Models\ConfidentialReport;
 use App\Domain\Ranking\Models\Finalist;
 use App\Domain\Ranking\Models\JudgingDraft;
@@ -60,6 +64,10 @@ use Throwable;
  * "Alles definitief maken" legt in één keer alle complete concepten van krentenbol en naturel vast
  * (zonder te mailen), in porties, zodat een verzoek niet te lang duurt.
  *
+ * De provincie van een bakker is die van zijn kraam (dec 2026). Klopt die niet, dan zet je hem hier recht
+ * zolang de lijsten niet bevroren zijn. "Nummer 1 per provincie" toont wie er op de cijfers van nu bovenaan
+ * staat, met dezelfde rekenregels als de ranglijst; er wordt niets opgeslagen of gepubliceerd.
+ *
  * Wie hier keurt, ziet welke bakker bij welk testnummer hoort. Het scherm is er daarom alleen voor wie
  * de kluis mag inzien én scores mag invoeren; iedere inzage wordt vastgelegd. Namen staan standaard uit.
  */
@@ -100,6 +108,9 @@ class Judging extends Page
 
     /** Welke bakkers de lijst toont: "alle", of alleen die in de beslisronde of de finale ("finale"). */
     public string $filter = 'alle';
+
+    /** De provincie die bij "Provincie wijzigen" is gekozen. */
+    public string $provinceChoice = '';
 
     /** Namen verbergen: de lijst en het scherm tonen alleen de deelnemercode. */
     #[Session]
@@ -142,6 +153,7 @@ class Judging extends Page
         }
 
         $this->loadWork();
+        $this->provinceChoice = (string) $this->current()?->province_id;
     }
 
     /**
@@ -166,7 +178,7 @@ class Judging extends Page
     /**
      * De bakkers van deze editie die betaald hebben, met waar ze staan in de keuring.
      *
-     * @return list<array{ulid: string, code: string, name: string, province: string, state: string, grade: ?float, concept: ?float, filled: int, plain: ?array{grade: ?float, concept: ?float, filled: int}, tiebreak: ?string, final: ?array{grade: ?float}}>
+     * @return list<array{ulid: string, code: string, name: string, province: string, city: string, state: string, grade: ?float, concept: ?float, filled: int, plain: ?array{grade: ?float, concept: ?float, filled: int}, tiebreak: ?string, final: ?array{grade: ?float}}>
      */
     #[Computed]
     public function rows(): array
@@ -185,7 +197,7 @@ class Judging extends Page
         $rows = Entry::query()
             ->where('edition_id', $edition->getKey())
             ->whereIn('status', [...self::waitingStatuses(), ...self::openStatuses(), ...self::doneStatuses()])
-            ->with(['province', 'publicationItems', 'judgingDraft', 'plainDraft', 'plainReport'])
+            ->with(['province', 'company.primaryLocation', 'publicationItems', 'judgingDraft', 'plainDraft', 'plainReport'])
             ->get()
             ->map(function (Entry $entry) use ($criteria, $decimals, $tieBreaks, $finalists): array {
                 $state = self::state($entry);
@@ -196,6 +208,7 @@ class Judging extends Page
                     'code' => self::code($entry),
                     'name' => $entry->public_name,
                     'province' => (string) $entry->province?->name,
+                    'city' => (string) $entry->company?->primaryLocation?->city,
                     'state' => $state,
                     'grade' => self::grade($entry),
                     'concept' => $draft?->grade($criteria, $decimals),
@@ -213,7 +226,7 @@ class Judging extends Page
         $needle = mb_strtolower(trim($this->search));
 
         if ($needle !== '') {
-            $rows = $rows->filter(fn (array $row): bool => str_contains(mb_strtolower($row['code'].' '.$row['province'].' '.($this->blind ? '' : $row['name'])), $needle));
+            $rows = $rows->filter(fn (array $row): bool => str_contains(mb_strtolower($row['code'].' '.$row['province'].' '.($this->blind ? '' : $row['name'].' '.$row['city'])), $needle));
         }
 
         if ($this->filter === 'finale') {
@@ -267,6 +280,98 @@ class Judging extends Page
     public function hasRankingRounds(): bool
     {
         return $this->tieBreakRounds()->isNotEmpty() || $this->finalists()->isNotEmpty();
+    }
+
+    /**
+     * Per provincie wie er op de cijfers van nu bovenaan staat: definitieve uitslagen en complete concepten
+     * van de krentenbol, met dezelfde rekenregels als de ranglijst. Alleen ter controle; niets wordt bewaard.
+     *
+     * @return list<array{province: string, leaders: list<array{ulid: string, code: string, name: string, grade: float}>, count: int}>
+     */
+    #[Computed]
+    public function leaders(): array
+    {
+        $edition = Edition::current();
+        $criteria = $this->criteria();
+
+        if ($edition === null || $criteria === []) {
+            return [];
+        }
+
+        $settings = $edition->settings;
+        $entries = Entry::query()
+            ->where('edition_id', $edition->getKey())
+            ->whereIn('status', [...self::openStatuses(), ...self::doneStatuses()])
+            ->with(['judgingDraft', 'publicationItems'])
+            ->get();
+
+        $leaders = [];
+
+        foreach ($edition->provinces()->orderBy('sort')->get() as $province) {
+            $ranked = [];
+
+            foreach ($entries->where('province_id', $province->getKey()) as $entry) {
+                $item = $entry->publicationItems->filter(fn ($item): bool => $item->round === SampleRound::Provincial)->sortByDesc('id')->first();
+
+                [$total, $averages] = match (true) {
+                    $item !== null => [(float) ($item->result_snapshot['total'] ?? 0), array_map('floatval', $item->result_snapshot['criterion_averages'] ?? [])],
+                    (bool) $entry->judgingDraft?->isComplete($criteria) => [(float) $entry->judgingDraft->grade($criteria, $settings->roundingDecimals), $entry->judgingDraft->averages($criteria)],
+                    default => [null, []],
+                };
+
+                if ($total !== null && $total >= $settings->publishThreshold) {
+                    $ranked[] = new RankedEntry(entryId: $entry->getKey(), total: $total, criterionAverages: $averages);
+                }
+            }
+
+            $positions = app(RankingEngineV2026::class)->compute($ranked, $settings)->positions;
+
+            $leaders[] = [
+                'province' => $province->name,
+                'leaders' => collect($positions)->where('position', 1)->map(function ($position) use ($entries): array {
+                    $entry = $entries->firstWhere('id', $position->entryId);
+
+                    return ['ulid' => $entry->ulid, 'code' => self::code($entry), 'name' => $entry->public_name, 'grade' => $position->total];
+                })->values()->all(),
+                'count' => count($ranked),
+            ];
+        }
+
+        return $leaders;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function provinceOptions(): array
+    {
+        return Edition::current()?->provinces()->orderBy('sort')->pluck('provinces.name', 'provinces.id')->all() ?? [];
+    }
+
+    /**
+     * Zet de bakker in een andere provincie: die van zijn kraam.
+     */
+    public function changeProvince(ChangeEntryProvince $change): void
+    {
+        $entry = $this->current();
+        $province = Province::query()->find((int) $this->provinceChoice);
+
+        if ($entry === null || $province === null) {
+            return;
+        }
+
+        try {
+            $change($entry, $province, auth()->user());
+        } catch (InvalidArgumentException $exception) {
+            Notification::make()->title('Provincie niet gewijzigd')->body($exception->getMessage())->warning()->send();
+
+            return;
+        }
+
+        $this->forgetSelection();
+        unset($this->rows, $this->leaders);
+
+        Notification::make()->title("Deze bakker staat nu in {$province->name}.")->success()->send();
     }
 
     /**
@@ -524,6 +629,7 @@ class Judging extends Page
         $this->product = 'krenten';
         $this->forgetSelection();
         $this->loadWork();
+        $this->provinceChoice = (string) $this->current()?->province_id;
     }
 
     /**

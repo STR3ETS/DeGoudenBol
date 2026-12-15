@@ -22,6 +22,10 @@ Eén scherm voor de hele keuring van een bakker; het staat in het menu direct on
 
 Ja, tot je op "Definitief maken" klikt. Tot dat moment is alles een concept: je kunt elk cijfer en elke tekst veranderen, en met "Invoer wissen" haal je alles weg wat je voor die bakker hebt ingevuld. Na "Definitief maken" liggen de cijfers vast; dat is de regel van de keuring en daar is geen knop voor. De teksten op het rapport (de opmerkingen per onderdeel, wat al goud is en wat beter kan) kun je daarna nog wel aanpassen bij Beoordelen, ook als het rapport al gemaild is: de bakker ziet in zijn portaal altijd de laatste versie. Een bakker uit de lijst halen doe je niet hier maar bij Bakkers > Inschrijvingen.
 
+## Een bakker staat in de verkeerde provincie. Hoe zet ik dat recht?
+
+Een bakker hoort bij de provincie waar zijn kraam staat, niet bij zijn woon- of kantooradres. Klik op het scherm Keuring op de bakker; onder zijn naam staat "Provincie: …" met daarachter "Provincie wijzigen". Kies de provincie en klik op "Opslaan". Is zijn cijfer al definitief, dan gaat het mee. Dit kan zolang de lijsten niet bevroren zijn en zijn uitslag nog niet is ingediend. Met "Blind keuren" uit zie je in de lijst ook de plaats van het adres; staat daar een andere plaats dan in de naam van de kraam, kijk dan of de provincie klopt. Bovenaan staat "Nummer 1 per provincie": wie er op de cijfers van nu bovenaan staat.
+
 ## Kan ik alle ingevulde keuringen in één keer definitief maken?
 
 Ja. Staan er keuringen helemaal ingevuld (alle acht cijfers), dan verschijnt op het scherm Keuring links boven de lijst de knop "Alles definitief maken". Die legt alle complete keuringen van krentenbol en naturel vast. Er wordt niets gemaild; dat doe je daarna per bakker bij E-mail. Half ingevulde keuringen blijven staan. Zijn het er veel, dan stopt hij na ongeveer twintig seconden en zegt hij hoeveel er nog te gaan zijn: klik dan nog een keer.

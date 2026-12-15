@@ -22,6 +22,14 @@ final class MagicLinkService
     }
 
     /**
+     * Is de link nog bruikbaar? Kijkt alleen; de link blijft bruikbaar.
+     */
+    public function isValid(string $token): bool
+    {
+        return $token !== '' && Cache::has($this->cacheKey($token));
+    }
+
+    /**
      * @return array{user: ParticipantUser, redirect: string|null}|null
      */
     public function consume(string $token): ?array

@@ -198,7 +198,8 @@ Route::prefix('portaal')->name('portaal.')->group(function (): void {
         Route::post('/wachtwoord-herstellen', [PasswordController::class, 'reset'])->middleware('throttle:5,1')->name('wachtwoord.herstellen.opslaan');
     });
 
-    Route::get('/inloggen/link', MagicLinkController::class)->middleware('signed')->name('magic');
+    Route::get('/inloggen/link', [MagicLinkController::class, 'show'])->middleware('signed')->name('magic');
+    Route::post('/inloggen/link/gebruiken', [MagicLinkController::class, 'login'])->middleware('throttle:10,1')->name('magic.gebruiken');
 
     // RestrictPortalViewing: een medewerker die meekijkt kan alleen lezen; voor de bakker zelf doet het niets.
     Route::middleware(['auth:participant', RestrictPortalViewing::class])->group(function (): void {

@@ -50,6 +50,27 @@
             @endforeach
         </ol>
 
+        {{-- Nummer 1 per provincie, op de cijfers van nu --}}
+        <details class="dgb-card px-5 py-3">
+            <summary class="cursor-pointer text-[0.9rem] font-extrabold text-espresso">Nummer 1 per provincie (op de cijfers van nu)</summary>
+            <p class="mt-2 text-[0.78rem] text-gedempt">Telt mee: definitieve cijfers en helemaal ingevulde concepten van de krentenbol. De provincie is die waar de bakker in staat; klopt die niet, klik dan op de bakker en kies "Provincie wijzigen".</p>
+            <ul class="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ($this->leaders() as $leader)
+                    <li class="flex flex-wrap items-baseline gap-x-2 text-[0.85rem]">
+                        <span class="w-28 shrink-0 font-bold text-espresso">{{ $leader['province'] }}</span>
+                        @forelse ($leader['leaders'] as $bakker)
+                            <button type="button" class="text-left text-espresso underline decoration-espresso/20 hover:decoration-goud" wire:click="select('{{ $bakker['ulid'] }}')">{{ $this->blind ? $bakker['code'] : $bakker['name'] }} <span class="text-gedempt">({{ $grade($bakker['grade']) }})</span></button>
+                        @empty
+                            <span class="text-gedempt">{{ $leader['count'] === 0 ? 'nog niemand' : '–' }}</span>
+                        @endforelse
+                        @if (count($leader['leaders']) > 1)
+                            <span class="dgb-pill bg-status-waarschuwing-bg text-goud-tekst">gelijk: beslisronde</span>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </details>
+
         <div class="grid items-start gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
 
             {{-- Links: de bakkers --}}
@@ -90,7 +111,7 @@
                             @if ($row['ulid'] === $this->selected) aria-current="true" @endif>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-[0.88rem] font-bold text-espresso">{{ $this->displayName($row['name'], $row['code']) }}</span>
-                                <span class="block truncate text-[0.72rem] text-gedempt">{{ $this->blind ? $row['province'] : $row['code'].' · '.$row['province'] }}</span>
+                                <span class="block truncate text-[0.72rem] text-gedempt">{{ $this->blind ? $row['province'] : $row['code'].' · '.($row['city'] !== '' ? $row['city'].' · ' : '').$row['province'] }}</span>
                             </span>
                             <span class="flex shrink-0 flex-col items-end gap-1">
                             @if ($row['state'] === 'klaar')
@@ -140,6 +161,19 @@
                         <div class="min-w-0 flex-1">
                             <p class="text-[0.7rem] font-extrabold tracking-[0.14em] text-goud-tekst uppercase">Deelnemer {{ Judging::code($entry) }}</p>
                             <h2 class="font-kop text-[1.9rem] leading-tight font-semibold text-espresso">{{ $this->displayName($entry->public_name, Judging::code($entry)) }}</h2>
+                            <div x-data="{ open: false }" class="mt-1 flex flex-wrap items-center gap-2 text-[0.82rem] text-gedempt">
+                                <span>Provincie: <strong class="text-espresso">{{ $entry->province?->name }}</strong>@unless ($this->blind)@if ($entry->company?->primaryLocation?->city) · adres in {{ $entry->company->primaryLocation->city }}@endif @endunless</span>
+                                <button type="button" class="text-goud-tekst underline" x-on:click="open = ! open" x-show="! open">Provincie wijzigen</button>
+                                <span x-show="open" x-cloak class="flex flex-wrap items-center gap-2">
+                                    <select wire:model="provinceChoice" class="rounded-xl border border-espresso/15 bg-white px-3 py-1.5 text-[0.85rem] text-espresso" aria-label="Provincie van de kraam">
+                                        @foreach ($this->provinceOptions() as $id => $name)
+                                            <option value="{{ $id }}">{{ $name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="button" class="dgb-chip dgb-chip--goud" wire:click="changeProvince" wire:confirm="De bakker verplaatsen naar de gekozen provincie? Kies de provincie waar zijn kraam staat." x-on:click="open = false">Opslaan</button>
+                                    <button type="button" class="dgb-chip" x-on:click="open = false">Annuleren</button>
+                                </span>
+                            </div>
                         </div>
                         <div class="flex gap-2">
                             <button type="button" class="dgb-chip" wire:click="step(-1)">← Vorige</button>
