@@ -73,8 +73,12 @@ final class PublicationSchedule
             ]);
         }
 
-        if ($batch->scheduled_at->isPast()) {
-            $batch->forceFill(['scheduled_at' => $this->nextSlot($edition)])->save();
+        // Een batch in opbouw staat altijd op het eerstvolgende moment, ook als de publicatiedag naar
+        // voren is gehaald (dec 2026: van 21 naar 17 december).
+        $slot = $this->nextSlot($edition);
+
+        if ($batch->scheduled_at->isPast() || $batch->scheduled_at->greaterThan($slot)) {
+            $batch->forceFill(['scheduled_at' => $slot])->save();
         }
 
         return $batch;

@@ -16,6 +16,7 @@ use App\Domain\Ranking\Models\Finalist;
 use App\Domain\Ranking\Models\PublicationBatch;
 use App\Domain\Ranking\Models\RankingSnapshot;
 use App\Domain\Ranking\Models\TieBreakRound;
+use App\Domain\Ranking\Services\PublicationSchedule;
 use App\Domain\Testing\Enums\ResultStatus;
 use App\Domain\Testing\Enums\SampleRound;
 use App\Domain\Testing\Enums\SampleStatus;
@@ -133,6 +134,17 @@ class PublicationDayTest extends TestCase
 
         $this->get(route('provincies.show', $province))->assertOk()->assertSee('Definitieve Top')->assertSee('Bakkerij Twee');
         $this->get(route('finale'))->assertOk()->assertSee('Bakkerij Twee')->assertSee('8,6');
+    }
+
+    #[Test]
+    public function a_batch_in_progress_follows_when_the_publication_day_moves_forward(): void
+    {
+        $batch = PublicationBatch::query()->create(['edition_id' => $this->edition->getKey(), 'scheduled_at' => $this->edition->main_publication_at->addDays(4), 'status' => BatchStatus::Draft]);
+
+        $open = app(PublicationSchedule::class)->openBatch($this->edition->refresh());
+
+        $this->assertSame($batch->getKey(), $open->getKey());
+        $this->assertTrue($open->scheduled_at->equalTo($this->edition->main_publication_at));
     }
 
     #[Test]
