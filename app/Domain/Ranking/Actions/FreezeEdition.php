@@ -24,7 +24,7 @@ use LogicException;
  * provinciewinnaars en de finale-inschrijvingen. De lijsten blijven onder embargo tot de reveal
  * op de publicatiedag; erkenningen en assets volgen via EditionFrozen.
  *
- * Bevriezen kan zodra alle uitslagen door twee mensen zijn goedgekeurd, ook als ze nog op hun
+ * Bevriezen kan zodra alle uitslagen zijn goedgekeurd (door een ander dan de indiener), ook als ze nog op hun
  * publicatiemoment wachten (dec 2026): dan kunnen beslisronde en finale vóór de publicatiedag en wordt
  * alles op dat moment tegelijk openbaar. Er mag geen keuring of uitslag meer openstaan, anders zou een
  * bakker stilletjes van de lijst vallen.
@@ -122,7 +122,7 @@ final class FreezeEdition
             ->count();
 
         if ($unapproved > 0) {
-            throw new LogicException("Nog {$unapproved} ".($unapproved === 1 ? 'uitslag is' : 'uitslagen zijn').' niet door twee mensen goedgekeurd. Keur eerst de publicatie goed.');
+            throw new LogicException("Nog {$unapproved} ".($unapproved === 1 ? 'uitslag is' : 'uitslagen zijn').' nog niet goedgekeurd. Dien de publicatie in en laat hem goedkeuren.');
         }
 
         $open = Entry::query()

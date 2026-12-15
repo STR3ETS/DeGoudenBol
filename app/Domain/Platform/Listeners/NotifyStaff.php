@@ -67,7 +67,7 @@ final class NotifyStaff
             return;
         }
 
-        $remaining = PublicationBatch::REQUIRED_APPROVALS - $event->approvalsCount;
+        $remaining = $batch->requiredApprovals() - $event->approvalsCount;
 
         $this->notifier->notify(
             [StaffRole::Publisher],

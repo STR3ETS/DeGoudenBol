@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
- * Correctiedossier na publicatie: twee goedkeuringen, dan een nieuwe uitslag in de eerstvolgende
+ * Correctiedossier na publicatie: goedkeuring door anderen dan de indiener (aantal: editie-instelling), dan een nieuwe uitslag in de eerstvolgende
  * batch en dus een nieuwe snapshot. Het origineel blijft bewaard.
  *
  * @property array<string, mixed> $original_snapshot
@@ -21,8 +21,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 #[Fillable(['entry_id', 'reason', 'original_snapshot', 'new_snapshot', 'status', 'submitted_by', 'applied_at'])]
 class CorrectionCase extends DomainModel
 {
-    public const int REQUIRED_APPROVALS = 2;
-
     /**
      * @return array<string, string>
      */
@@ -44,6 +42,14 @@ class CorrectionCase extends DomainModel
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    /**
+     * Zoveel goedkeuringen zijn nodig (editie-instelling); de indiener keurt nooit zelf.
+     */
+    public function requiredApprovals(): int
+    {
+        return $this->entry?->edition?->settings->requiredApprovals() ?? 2;
     }
 
     public function approvals(): MorphMany

@@ -39,6 +39,7 @@ final readonly class EditionSettings
      * @param  list<array{name?: string, price_cents?: int|string}>  $partnerPackages  Partnerpakketten (naam en prijs excl. btw) die de organisatie bij een aanmelding met betaallink kan meegeven; leeg zet de keuze uit. Puur commercieel; staat los van de test.
      * @param  string  $certificateSignatory  Naam die op het certificaat van deelname boven "Namens de jury" staat; leeg laat de regel open voor een handtekening.
      * @param  bool  $autoQueueSamples  Een monster staat na ontvangst en nummering vanzelf klaar voor alle actieve panelleden, zonder dat iemand een testsessie plant.
+     * @param  int  $publicationApprovals  Zoveel mensen moeten een publicatie of correctiedossier goedkeuren; de indiener telt nooit mee. Standaard twee; voor 2026 één, omdat alleen Bennie en Gill in het systeem werken (dec 2026).
      * @param  bool  $paperDoubleEntry  Een door de organisatie ingevoerde scorekaart telt pas na twee gelijke invoeren door verschillende medewerkers; uit = één invoer volstaat.
      */
     public function __construct(
@@ -89,7 +90,16 @@ final readonly class EditionSettings
         public string $certificateSignatory = '',
         public bool $autoQueueSamples = false,
         public bool $paperDoubleEntry = true,
+        public int $publicationApprovals = 2,
     ) {}
+
+    /**
+     * Het aantal goedkeuringen voor een publicatie of correctiedossier; nooit minder dan één.
+     */
+    public function requiredApprovals(): int
+    {
+        return max(1, $this->publicationApprovals);
+    }
 
     /**
      * De partnerpakketten met een naam en een prijs, in de volgorde van de instelling.

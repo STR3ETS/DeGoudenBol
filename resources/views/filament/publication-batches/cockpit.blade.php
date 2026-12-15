@@ -44,7 +44,7 @@
                     <p class="dgb-card-title">Vier ogen</p>
                     <p class="dgb-card-sub">Ingediend door {{ $cockpit->submitterName() ?? 'nog niemand' }} · de indiener keurt nooit zelf</p>
                 </div>
-                <span class="dgb-pill {{ $approvals->count() >= \App\Domain\Ranking\Models\PublicationBatch::REQUIRED_APPROVALS ? 'bg-status-succes-bg text-status-succes' : 'bg-zand text-gedempt' }}">{{ $approvals->count() }} van {{ \App\Domain\Ranking\Models\PublicationBatch::REQUIRED_APPROVALS }}</span>
+                <span class="dgb-pill {{ $approvals->count() >= $cockpit->requiredApprovals() ? 'bg-status-succes-bg text-status-succes' : 'bg-zand text-gedempt' }}">{{ $approvals->count() }} van {{ $cockpit->requiredApprovals() }}</span>
             </div>
             <div class="dgb-lijst">
                 @foreach ($approvals as $approval)
@@ -56,7 +56,7 @@
                         </span>
                     </div>
                 @endforeach
-                @for ($i = $approvals->count(); $i < \App\Domain\Ranking\Models\PublicationBatch::REQUIRED_APPROVALS; $i++)
+                @for ($i = $approvals->count(); $i < $cockpit->requiredApprovals(); $i++)
                     <div class="dgb-row dgb-row--tint dgb-row--neutraal">
                         <span class="dgb-rij-icoon"><x-filament::icon icon="heroicon-o-user" /></span>
                         <span class="min-w-0 flex-1">

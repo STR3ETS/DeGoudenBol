@@ -48,7 +48,7 @@ class ViewPublicationBatch extends ViewRecord
                 ->label('Indienen ter goedkeuring')
                 ->icon(Heroicon::OutlinedPaperAirplane)
                 ->requiresConfirmation()
-                ->modalDescription('Na indienen moeten twee andere publicatiemedewerkers de batch goedkeuren. U kunt zelf niet goedkeuren.')
+                ->modalDescription(fn () => 'Na indienen moet'.($this->getRecord()->requiredApprovals() === 1 ? ' een andere publicatiemedewerker' : 'en '.$this->getRecord()->requiredApprovals().' andere publicatiemedewerkers').' de batch goedkeuren.'.' U kunt zelf niet goedkeuren.')
                 ->visible(fn () => $this->isPublisher() && $this->getRecord()->status === BatchStatus::Draft)
                 ->action(fn (SubmitBatch $submit) => $this->run(fn () => $submit($this->getRecord(), auth()->user()), 'Batch ingediend')),
             Action::make('approve')

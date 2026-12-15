@@ -43,7 +43,7 @@ final class ApproveBatch
 
             $count = $batch->approvals()->count();
 
-            if ($count >= PublicationBatch::REQUIRED_APPROVALS) {
+            if ($count >= $batch->requiredApprovals()) {
                 $batch->forceFill(['status' => BatchStatus::Approved])->save();
             }
 

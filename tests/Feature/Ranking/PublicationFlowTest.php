@@ -124,7 +124,7 @@ class PublicationFlowTest extends TestCase
             app(PublishBatch::class)($batch);
             $this->fail('Gepubliceerd zonder goedkeuringen');
         } catch (LogicException $e) {
-            $this->assertStringContainsString('twee goedkeuringen', $e->getMessage());
+            $this->assertStringContainsString('goedgekeurde batch', $e->getMessage());
         }
 
         app(ApproveBatch::class)($batch, $this->publisherTwo);

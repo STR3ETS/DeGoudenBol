@@ -19,8 +19,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 #[Fillable(['edition_id', 'scheduled_at', 'status', 'submitted_by', 'submitted_at', 'published_at'])]
 class PublicationBatch extends DomainModel
 {
-    public const int REQUIRED_APPROVALS = 2;
-
     /**
      * @return array<string, string>
      */
@@ -42,6 +40,14 @@ class PublicationBatch extends DomainModel
     public function items(): HasMany
     {
         return $this->hasMany(PublicationItem::class);
+    }
+
+    /**
+     * Zoveel goedkeuringen zijn nodig (editie-instelling); de indiener keurt nooit zelf.
+     */
+    public function requiredApprovals(): int
+    {
+        return $this->edition?->settings->requiredApprovals() ?? 2;
     }
 
     public function approvals(): MorphMany

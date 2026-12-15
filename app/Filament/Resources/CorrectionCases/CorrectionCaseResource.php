@@ -78,7 +78,7 @@ class CorrectionCaseResource extends Resource
                 TextColumn::make('original_snapshot.total')->label('Was')->formatStateUsing(fn ($state) => number_format((float) $state, 1, ',', '.')),
                 TextColumn::make('new_snapshot.total')->label('Wordt')->formatStateUsing(fn ($state) => $state === null ? '–' : number_format((float) $state, 1, ',', '.'))->placeholder('–'),
                 TextColumn::make('status')->label('Status')->badge(),
-                TextColumn::make('approvals_count')->label('Goedkeuringen')->formatStateUsing(fn (int $state) => "{$state} / ".CorrectionCase::REQUIRED_APPROVALS),
+                TextColumn::make('approvals_count')->label('Goedkeuringen')->formatStateUsing(fn (int $state, CorrectionCase $record) => "{$state} / ".$record->requiredApprovals()),
                 TextColumn::make('submitter.name')->label('Ingediend door')->placeholder('–'),
                 TextColumn::make('reason')->label('Reden')->limit(50)->toggleable(),
             ])

@@ -606,7 +606,7 @@ final class WorkQueue
 
         return [[
             'title' => 'Publicatie '.DutchTime::format($batch->scheduled_at, 'dddd D MMMM [om] HH:mm'),
-            'text' => "{$batch->items_count} items · {$batch->approvals_count} van 2 goedkeuringen · ".$batch->status->getLabel(),
+            'text' => "{$batch->items_count} items · {$batch->approvals_count} van {$batch->requiredApprovals()} ".($batch->requiredApprovals() === 1 ? 'goedkeuring' : 'goedkeuringen').' · '.$batch->status->getLabel(),
             'count' => (int) $batch->items_count,
             'url' => PublicationBatchResource::getUrl('view', ['record' => $batch]),
             'action' => $action,

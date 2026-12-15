@@ -7,7 +7,9 @@ use App\Domain\Participants\Actions\RegisterEntry;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Enums\StaffRole;
+use App\Domain\Ranking\Actions\ApproveBatch;
 use App\Domain\Ranking\Actions\FreezeEdition;
+use App\Domain\Ranking\Actions\SubmitBatch;
 use App\Domain\Ranking\Enums\BatchStatus;
 use App\Domain\Ranking\Enums\FinalistStatus;
 use App\Domain\Ranking\Enums\ItemVisibility;
@@ -148,12 +150,38 @@ class PublicationDayTest extends TestCase
     }
 
     #[Test]
+    public function with_one_required_approval_two_people_can_publish_but_never_alone(): void
+    {
+        $this->edition->forceFill(['settings' => $this->edition->settings->with(['publication_approvals' => 1])])->save();
+
+        $colleague = User::factory()->create();
+        $colleague->assignRole(StaffRole::Publisher->value);
+
+        $batch = $this->approvedBatch([$this->first->getKey() => 7.5]);
+        $batch->forceFill(['status' => BatchStatus::Draft])->save();
+
+        app(SubmitBatch::class)($batch, $this->publisher);
+
+        try {
+            app(ApproveBatch::class)($batch->refresh(), $this->publisher);
+            $this->fail('De indiener keurde zijn eigen publicatie goed.');
+        } catch (LogicException $exception) {
+            $this->assertStringContainsString('eigen batch', $exception->getMessage());
+        }
+
+        app(ApproveBatch::class)($batch->refresh(), $colleague);
+
+        $this->assertSame(BatchStatus::Approved, $batch->refresh()->status);
+        $this->assertSame(1, $batch->requiredApprovals());
+    }
+
+    #[Test]
     public function freezing_waits_for_approval_and_for_open_judgings(): void
     {
         $batch = $this->approvedBatch([$this->first->getKey() => 7.5]);
         $batch->forceFill(['status' => BatchStatus::PendingApproval])->save();
 
-        $this->assertFreezeRefused('niet door twee mensen goedgekeurd');
+        $this->assertFreezeRefused('nog niet goedgekeurd');
 
         $batch->forceFill(['status' => BatchStatus::Approved])->save();
         $this->second->forceFill(['status' => EntryStatus::Numbered])->save();

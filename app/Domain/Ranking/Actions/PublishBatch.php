@@ -35,7 +35,7 @@ final class PublishBatch
             $batch = PublicationBatch::query()->lockForUpdate()->with(['items.entry', 'edition'])->findOrFail($batch->getKey());
 
             if ($batch->status !== BatchStatus::Approved) {
-                throw new LogicException('Alleen een goedgekeurde batch (twee goedkeuringen) kan worden gepubliceerd.');
+                throw new LogicException('Alleen een goedgekeurde batch kan worden gepubliceerd.');
             }
 
             $edition = $batch->edition;

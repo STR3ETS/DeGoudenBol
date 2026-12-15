@@ -20,7 +20,7 @@ Het systeem koppelt het testnummer aan de bakker (in de kluis, gelogd) en maakt 
 
 ## Hoe werkt een publicatie?
 
-Resultaten gaan in vaste batches naar buiten, standaard dinsdag en vrijdag om 12:00. Bij Uitslag > Publicaties staat de openstaande batch met alle items. Iemand van Publicatie controleert naam, provincie en cijfer en dient de batch in. Daarna keuren twee andere personen goed; de indiener keurt nooit zelf. Op het geplande moment publiceert het systeem automatisch, of eerder met "Nu publiceren". Bij publicatie wordt de voorlijst opnieuw berekend, krijgt elke bakker de badge "Officieel getest" en een mail, en wordt de site ververst.
+Resultaten gaan in vaste batches naar buiten, standaard dinsdag en vrijdag om 12:00. Bij Uitslag > Publicaties staat de openstaande batch met alle items. Iemand van Publicatie controleert naam, provincie en cijfer en dient de batch in. Daarna keurt een ander goed; de indiener keurt nooit zelf. Hoeveel goedkeuringen nodig zijn, staat bij Instellingen > Editie ("Goedkeuringen per publicatie"); in 2026 is dat één: Bennie dient in en Gill keurt goed, of andersom. Op het geplande moment publiceert het systeem automatisch, of eerder met "Nu publiceren". Bij publicatie wordt de voorlijst opnieuw berekend, krijgt elke bakker de badge "Officieel getest" en een mail, en wordt de site ververst.
 
 ## Waarom kan ik een batch niet goedkeuren?
 

@@ -39,7 +39,7 @@ final class PublicationCockpit
         $definition = [
             [1, 'In opbouw', $batch->items()->count().' '.($batch->items()->count() === 1 ? 'uitslag' : 'uitslagen')],
             [2, 'Ingediend', $batch->submitted_at ? DutchTime::format($batch->submitted_at, 'D MMM HH:mm') : null],
-            [3, 'Goedgekeurd', $this->approvals()->count().' van '.PublicationBatch::REQUIRED_APPROVALS],
+            [3, 'Goedgekeurd', $this->approvals()->count().' van '.$this->batch->requiredApprovals()],
             [4, 'Gepubliceerd', $batch->published_at ? DutchTime::format($batch->published_at, 'D MMM HH:mm') : DutchTime::format($batch->scheduled_at, 'D MMM HH:mm')],
         ];
 
@@ -60,6 +60,14 @@ final class PublicationCockpit
         }
 
         return $steps;
+    }
+
+    /**
+     * Zoveel goedkeuringen zijn nodig (editie-instelling).
+     */
+    public function requiredApprovals(): int
+    {
+        return $this->batch->requiredApprovals();
     }
 
     /**
@@ -93,7 +101,7 @@ final class PublicationCockpit
     {
         $batch = $this->batch;
         $isPublisher = $this->user?->hasRole(StaffRole::Publisher->value) ?? false;
-        $remaining = max(0, PublicationBatch::REQUIRED_APPROVALS - $this->approvals()->count());
+        $remaining = max(0, $this->batch->requiredApprovals() - $this->approvals()->count());
         $submittedByMe = $this->user !== null && (int) $batch->submitted_by === (int) $this->user->getKey();
         $approvedByMe = $this->approvals()->contains('is_me', true);
 
@@ -101,7 +109,7 @@ final class PublicationCockpit
             BatchStatus::Draft => [
                 'title' => $batch->items()->exists() ? 'Klaar om in te dienen' : 'Wacht op uitslagen',
                 'text' => $batch->items()->exists()
-                    ? 'Controleer de uitslagen hieronder en dien de batch in. Daarna keuren twee andere publicatiemedewerkers goed.'
+                    ? 'Controleer de uitslagen hieronder en dien de batch in. Daarna keurt '.($this->batch->requiredApprovals() === 1 ? 'een andere publicatiemedewerker' : $this->batch->requiredApprovals().' andere publicatiemedewerkers').' goed.'
                     : 'Zodra scorecontrole uitslagen definitief maakt, komen ze in deze batch.',
                 'tone' => 'info',
             ],
@@ -170,7 +178,7 @@ final class PublicationCockpit
         }
 
         if ($batch->status !== BatchStatus::Approved && $batch->scheduled_at->isPast()) {
-            $blockers[] = ['text' => 'Het geplande publicatiemoment is verstreken zonder twee goedkeuringen.', 'url' => null, 'tone' => 'fout'];
+            $blockers[] = ['text' => 'Het geplande publicatiemoment is verstreken zonder voldoende goedkeuringen.', 'url' => null, 'tone' => 'fout'];
         }
 
         return $blockers;

@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Twee goedkeuringen (nooit de indiener), daarna: uitslag opnieuw berekend uit de huidige geldige
+ * Goedkeuring door anderen dan de indiener (aantal: editie-instelling), daarna: uitslag opnieuw berekend uit de huidige geldige
  * kaarten en correcties, nieuwe uitslag in de eerstvolgende batch, melding aan betrokkenen.
  */
 final class ApproveCorrectionCase
@@ -61,7 +61,7 @@ final class ApproveCorrectionCase
         $case->approvals()->create(['user_id' => $approver->getKey(), 'approved_at' => now()]);
         $this->audit->record('correction_case.approved', $case, ['approvals' => $case->approvals()->count()], $approver);
 
-        if ($case->approvals()->count() < CorrectionCase::REQUIRED_APPROVALS) {
+        if ($case->approvals()->count() < $case->requiredApprovals()) {
             return $case->refresh();
         }
 

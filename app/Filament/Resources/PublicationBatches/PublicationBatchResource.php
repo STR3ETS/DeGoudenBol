@@ -76,7 +76,7 @@ class PublicationBatchResource extends Resource
                 TextColumn::make('scheduled_at')->label('Gepland')->dateTime('D d-m-Y H:i')->sortable(),
                 TextColumn::make('status')->label('Status')->badge(),
                 TextColumn::make('items_count')->label('Uitslagen')->badge()->color('gray'),
-                TextColumn::make('approvals_count')->label('Goedkeuringen')->formatStateUsing(fn (int $state) => "{$state} / ".PublicationBatch::REQUIRED_APPROVALS),
+                TextColumn::make('approvals_count')->label('Goedkeuringen')->formatStateUsing(fn (int $state, PublicationBatch $record) => "{$state} / ".$record->requiredApprovals()),
                 TextColumn::make('submitter.name')->label('Ingediend door')->placeholder('–'),
                 TextColumn::make('published_at')->label('Gepubliceerd')->dateTime('d-m H:i')->placeholder('–'),
             ])
