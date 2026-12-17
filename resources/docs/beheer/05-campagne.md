@@ -28,7 +28,7 @@ Bezoekers melden zich aan op de site; zij bevestigen hun adres via een mail (dub
 
 ## Hoe werkt de cadeaubonnenactie?
 
-Elke bakker in een definitieve Top 10 krijgt bij de bevriezing automatisch een actie: tien bonnen van 45 euro (instelling per editie). Vanaf de hoofdpublicatie voert de bakker in zijn portaal de winnaars in (naam en e-mail); hoe hij ze kiest op social media is aan hem. De winnaar krijgt een claimlink, accepteert de actievoorwaarden en krijgt een digitale bon met QR-code. De winnaar toont de bon in de zaak; de bakker scant hem in het portaal en de bon is verzilverd. De bakker betaalt de waarde zelf; er gaat geen geld via het platform.
+Elke bakker in een definitieve Top 10 krijgt bij de bevriezing automatisch een actie: tien bonnen van 25 euro (instelling per editie). Vanaf de hoofdpublicatie voert de bakker in zijn portaal de winnaars in (naam en e-mail); hoe hij ze kiest op social media is aan hem. De winnaar krijgt een claimlink, accepteert de actievoorwaarden en krijgt een digitale bon met QR-code. De winnaar toont de bon in de zaak; de bakker scant hem in het portaal en de bon is verzilverd. De bakker betaalt de waarde zelf; er gaat geen geld via het platform.
 
 ## Een bakker wil nu al meedoen met de like-en-deelactie. Kan dat?
 
@@ -36,7 +36,7 @@ Ja. Ga naar Campagne > Cadeaubonnen en klik rechtsboven op "Actie starten voor e
 
 ## Wat zijn de deadlines van de cadeaubonnen?
 
-Start op de hoofdpublicatie (21 december), winnaars invoeren uiterlijk woensdag 23 december 12:00, bonnen uiterlijk 24 december uitgegeven, laatste verzilverdag 28 december; daarna vervallen bonnen automatisch. Alle datums zijn editie-instellingen. Op het overzicht staat "Winnaars invoeren" zolang bakkers nog niet alle winnaars hebben ingevoerd.
+Start op de hoofdpublicatie (donderdag 17 december 12:00), winnaars invoeren uiterlijk twee dagen later om 12:00, laatste verzilverdag woensdag 30 december; daarna vervallen bonnen automatisch. Alle datums zijn editie-instellingen. Op het overzicht staat "Winnaars invoeren" zolang bakkers nog niet alle winnaars hebben ingevoerd.
 
 ## Een bakker heeft niet alle winnaars ingevoerd. Wat gebeurt er?
 
