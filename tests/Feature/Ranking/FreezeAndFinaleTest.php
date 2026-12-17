@@ -176,11 +176,16 @@ class FreezeAndFinaleTest extends TestCase
         $this->assertSame([$this->first->getKey()], $national->positions()->pluck('entry_id')->all());
         $this->assertTrue(Recognition::query()->where('entry_id', $this->first->getKey())->where('type', RecognitionType::NationalWinner)->exists());
 
+        // De uitslag staat direct onder de kop, de plaatshouders zijn weg en de rij linkt naar de eigen bakker.
         $this->get(route('finale'))
             ->assertOk()
             ->assertSee('Bakkerij Een')
             ->assertSee('Top 5 van Nederland')
-            ->assertSee('8,6');
+            ->assertSee('8,6')
+            ->assertSee('href="'.route('bakkers.toon', $this->first->company).'"', false)
+            ->assertSeeInOrder(['Van provincie naar Nederland', 'Landelijke uitslag 2026', 'Beste Oliebol van Nederland'])
+            ->assertDontSee('Nog niet bekend')
+            ->assertDontSee('Groningen: nog niet bekend');
 
         $this->get(route('edities.show', $this->edition))
             ->assertOk()

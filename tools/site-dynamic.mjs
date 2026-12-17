@@ -102,9 +102,29 @@ const beforeCta = (html, include) => {
 }
 
 // ---------- Sponsoring en goede doelen: stand van zaken uit de database ----------
-for (const [slug, include] of [['faq', 'site.partials.faq-deelname'], ['sponsoring', 'site.partials.sponsoren-lijst'], ['goede-doelen', 'site.partials.goede-doelen-overzicht'], ['finale', 'site.partials.finale-stand']]) {
+for (const [slug, include] of [['faq', 'site.partials.faq-deelname'], ['sponsoring', 'site.partials.sponsoren-lijst'], ['goede-doelen', 'site.partials.goede-doelen-overzicht']]) {
     const { props, body, structured } = page(slug);
     writeFileSync(join(views, slug + '.blade.php'), wrap(props, beforeCta(safe(body), include), safe(structured)));
+}
+
+// ---------- Finale: de uitslag staat direct onder de kop zodra er finalisten of een landelijke lijst zijn ----------
+// Daarvoor stonden het lege podium en de plaatshouders ("nog niet bekend") bovenaan en de echte uitslag
+// pas onderaan, waardoor het leek alsof de publicatie niet online stond (17 dec 2026).
+{
+    const { props, body, structured } = page('finale');
+    let html = safe(body);
+    const section = (start) => {
+        must(html, start);
+        const from = html.indexOf(start);
+        return html.slice(from, html.indexOf('</section>', from) + '</section>'.length);
+    };
+    const podium = section('<section class="sec" id="podium"');
+    const placeholders = section('<section class="sec on-dark-sec" aria-labelledby="fin-h">');
+    const hasResult = '$positions->isNotEmpty() || $finalists->isNotEmpty()';
+    html = html
+        .replace(podium, () => `@if (${hasResult})\n@include('site.partials.finale-stand')\n@else\n${podium}\n@endif`)
+        .replace(placeholders, () => `@unless (${hasResult})\n${placeholders}\n@endunless`);
+    writeFileSync(join(views, 'finale.blade.php'), wrap(props, html, safe(structured)));
 }
 
 // ---------- 404 ----------

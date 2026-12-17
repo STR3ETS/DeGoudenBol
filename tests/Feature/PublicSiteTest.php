@@ -119,7 +119,7 @@ class PublicSiteTest extends TestCase
         $this->get(route('privacy'))->assertOk()->assertSee('Privacyverklaring');
         $this->get(route('sponsoren'))->assertOk()->assertSee('Sponsor');
         $this->get('/sponsoren')->assertRedirect('/sponsoring');
-        $this->get(route('finale'))->assertOk()->assertSee('finale');
+        $this->get(route('finale'))->assertOk()->assertSee('finale')->assertSee('Winnaar: nog niet bekend');
         $this->get('/bestaat-niet')->assertNotFound()->assertSee('Deze pagina');
     }
 

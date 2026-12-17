@@ -13,6 +13,6 @@
 <div class="footer-ask"><b>Een vraag?</b> <a href="mailto:info@degoudenoliebol.nl?subject=Mijn%20vraag%20over%20De%20Gouden%20Bol">Stel je vraag per e-mail</a> &middot; <a href="/faq">Bekijk de veelgestelde vragen</a></div>
 <div class="footer-bottom">
 <div>&copy; {{ now()->year }} De Gouden Bol &middot; De Nieuwe Oliebollen Test</div>
-<div>Made with care by <a href="/" rel="noopener">Eazyonline</a></div>
+<div>Made with care by <a href="https://www.eazyonline.nl" target="_blank" rel="noopener">Eazyonline</a></div>
 </div>
 </footer>
