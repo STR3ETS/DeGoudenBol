@@ -93,12 +93,17 @@ const beforeCta = (html, include) => {
     return html.replace('<section class="cta-dark', `@include('${include}')\n<section class="cta-dark`);
 };
 
-// ---------- Home (kaartinfo per provincie en sponsoren uit de database) ----------
+// ---------- Home (kaartinfo per provincie, steden en sponsoren uit de database) ----------
+// De homepage is de pagina voor "beste oliebollen": die titel, en onder de provincies de stadspagina's (december 2026).
 {
     const { props, body, structured } = page('home');
     let html = safe(body).replace(/data-slug="([a-z-]+)" data-info="[^"]*"/g, 'data-slug="$1" data-info="{{ $mapInfo[\'$1\'] ?? \'\' }}"');
+    const provincies = '<a href="/provincies" class="btn-pill btn-pill-lg"><span>Alle provincies</span></a></div></div></div></section>';
+    must(html, provincies);
+    html = html.replace(provincies, provincies + "\n@include('site.partials.steden-home')");
     html = beforeCta(html, 'site.partials.sponsoren-home');
-    writeFileSync(join(views, 'home.blade.php'), wrap(props, html, safe(structured)));
+    const titel = props.replace(/title="[^"]*"/, 'title="De beste oliebollen van Nederland, blind getest"');
+    writeFileSync(join(views, 'home.blade.php'), wrap(titel, html, safe(structured)));
 }
 
 // ---------- Sponsoring en goede doelen: stand van zaken uit de database ----------

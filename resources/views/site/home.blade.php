@@ -1,5 +1,5 @@
 {{-- Gegenereerd door tools/site-dynamic.mjs; de statische delen komen uit de site-export. Pas de dynamische stukken aan in dat script. --}}
-<x-layouts.site title="De Gouden Bol | De Nieuwe Oliebollen Test" description="De Gouden Bol is de onafhankelijke, blinde test voor de beste oliebol van Nederland: een provinciale Top 10 in alle twaalf provincies en een landelijke finale." main-class="">
+<x-layouts.site title="De beste oliebollen van Nederland, blind getest" description="De Gouden Bol is de onafhankelijke, blinde test voor de beste oliebol van Nederland: een provinciale Top 10 in alle twaalf provincies en een landelijke finale." main-class="">
     <x-slot:head><link rel="stylesheet" href="/site/assets/home-foto.css"></x-slot:head>
 <section class="hero" id="hero" aria-labelledby="h1">
 <div class="bgv bgv-sugar" aria-hidden="true" style="background-image:url(/site/assets/de9a2decc8dbca0f6e523df67380ff6cd81b1c8f.jpg)"><video muted loop playsinline preload="none" tabindex="-1" poster="/site/assets/de9a2decc8dbca0f6e523df67380ff6cd81b1c8f.jpg" data-webm="/site/assets/c95a0de9f8f2f925ace8f2d62c36bcd7ef802dd5.webm" data-mp4="/site/assets/1c93aebbdfc9b2fd908a3242ab7bed873d3524bf.mp4"></video></div><div class="hero-art" aria-hidden="true"><svg class="hero-rings" viewBox="0 0 600 600" aria-hidden="true" focusable="false"><g fill="none" stroke="#C8860A" stroke-linecap="round"><circle class="r1" cx="300" cy="300" r="270" stroke-width="1.4" stroke-dasharray="4 14" opacity=".45"/><circle class="r2" cx="300" cy="300" r="205" stroke-width="2" stroke-dasharray="90 26" opacity=".30"/><circle class="r3" cx="300" cy="300" r="140" stroke-width="1.2" stroke-dasharray="2 10" opacity=".5"/></g></svg></div>
@@ -31,6 +31,7 @@
 <p class="body-text" style="margin-bottom:24px">In alle twaalf provincies ontstaat een Top 10. Landelijk zijn maximaal 150 deelnemers mogelijk. De nummer 1 van elke provincie gaat door naar de landelijke finale.</p>
 <ul class="feat-list" style="margin-bottom:32px"><li class="feat feat-white"><i aria-hidden="true">★</i><span>Voorlijst opent op 1 november</span></li><li class="feat feat-white"><i aria-hidden="true">★</i><span>Definitieve Top 10 na de officiële sluiting</span></li><li class="feat feat-white"><i aria-hidden="true">★</i><span>Twaalf provinciewinnaars naar de finale</span></li></ul>
 <a href="/provincies" class="btn-pill btn-pill-lg"><span>Alle provincies</span></a></div></div></div></section>
+@include('site.partials.steden-home')
 
 <section class="sec" id="animatie" aria-labelledby="anim-h"><div class="sec-inner">
 <div class="center" style="max-width:640px;margin:0 auto 44px"><span class="eyebrow rev">Hoe werkt het?</span><h2 class="h2 rev" id="anim-h">Zo reist een oliebol <em>door de test</em></h2><p class="body-text rev" style="margin:0 auto">Volg één oliebol in zes stappen: vanuit de bakkerij of oliebollenkraam tot de Top 5 van Nederland.</p></div>

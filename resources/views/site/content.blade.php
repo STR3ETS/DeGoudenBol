@@ -26,7 +26,15 @@
     <x-slot:head>
         <style>.nav{background:rgba(250,245,234,.96);backdrop-filter:blur(16px);border-bottom:1px solid rgba(28,15,3,.1)}[id^="faq-answer-"].hidden{display:none}</style>
     </x-slot:head>
-    {!! MachineContent::schoon((string) ($pagina['content'] ?? '')) !!}
+    @php
+        $html = MachineContent::schoon((string) ($pagina['content'] ?? ''));
+        // De links naar de andere steden komen vóór het slotblok van de pagina, zodat die het laatste blok boven de voet blijft.
+        $slot = ($rond ?? null) ? strrpos($html, '<section data-sectie="cta"') : false;
+        $slot = $slot === false ? strlen($html) : $slot;
+    @endphp
+    {!! substr($html, 0, $slot) !!}
+    @include('site.partials.steden-rond', ['rond' => $rond ?? null])
+    {!! substr($html, $slot) !!}
     {{-- Scripts uit de inhoud gaan eruit (MachineContent::schoon), dus de veelgestelde vragen openen hier. --}}
     <x-slot:scripts>
         <script>document.addEventListener('click',function(e){var k=e.target.closest('[aria-controls^="faq-answer-"]');if(!k)return;var p=document.getElementById(k.getAttribute('aria-controls'));if(!p)return;var open=k.getAttribute('aria-expanded')==='true';k.setAttribute('aria-expanded',open?'false':'true');p.classList.toggle('hidden',open);});</script>
