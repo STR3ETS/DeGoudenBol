@@ -176,6 +176,34 @@ class PublicationDayTest extends TestCase
     }
 
     #[Test]
+    public function two_administrators_can_publish_together_without_the_publication_role(): void
+    {
+        $this->edition->forceFill(['settings' => $this->edition->settings->with(['publication_approvals' => 1])])->save();
+
+        [$bennie, $gill] = User::factory()->count(2)->create()->each->assignRole(StaffRole::Admin->value)->all();
+        $reviewer = User::factory()->create();
+        $reviewer->assignRole(StaffRole::Reviewer->value);
+
+        $batch = $this->approvedBatch([$this->first->getKey() => 7.5]);
+        $batch->forceFill(['status' => BatchStatus::Draft])->save();
+
+        app(SubmitBatch::class)($batch, $gill);
+
+        foreach ([[$gill, 'eigen batch'], [$reviewer, 'Alleen de rol Publicatie of een beheerder']] as [$user, $reason]) {
+            try {
+                app(ApproveBatch::class)($batch->refresh(), $user);
+                $this->fail('Goedgekeurd zonder recht.');
+            } catch (LogicException $exception) {
+                $this->assertStringContainsString($reason, $exception->getMessage());
+            }
+        }
+
+        app(ApproveBatch::class)($batch->refresh(), $bennie);
+
+        $this->assertSame(BatchStatus::Approved, $batch->refresh()->status);
+    }
+
+    #[Test]
     public function freezing_waits_for_approval_and_for_open_judgings(): void
     {
         $batch = $this->approvedBatch([$this->first->getKey() => 7.5]);

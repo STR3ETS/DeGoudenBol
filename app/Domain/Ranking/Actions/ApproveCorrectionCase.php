@@ -35,8 +35,8 @@ final class ApproveCorrectionCase
 
     public function __invoke(CorrectionCase $case, User $approver, bool $approve = true): CorrectionCase
     {
-        if (! $approver->hasRole(StaffRole::Publisher->value)) {
-            throw new LogicException('Alleen de rol Publicatie mag een correctiedossier goedkeuren.');
+        if (! $approver->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value])) {
+            throw new LogicException('Alleen de rol Publicatie of een beheerder mag een correctiedossier goedkeuren.');
         }
 
         if ($case->status !== CorrectionCaseStatus::PendingApproval) {

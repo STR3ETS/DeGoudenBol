@@ -100,7 +100,7 @@ final class PublicationCockpit
     public function nextStep(): array
     {
         $batch = $this->batch;
-        $isPublisher = $this->user?->hasRole(StaffRole::Publisher->value) ?? false;
+        $isPublisher = $this->user?->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value]) ?? false;
         $remaining = max(0, $this->batch->requiredApprovals() - $this->approvals()->count());
         $submittedByMe = $this->user !== null && (int) $batch->submitted_by === (int) $this->user->getKey();
         $approvedByMe = $this->approvals()->contains('is_me', true);
@@ -109,17 +109,17 @@ final class PublicationCockpit
             BatchStatus::Draft => [
                 'title' => $batch->items()->exists() ? 'Klaar om in te dienen' : 'Wacht op uitslagen',
                 'text' => $batch->items()->exists()
-                    ? 'Controleer de uitslagen hieronder en dien de batch in. Daarna keurt '.($this->batch->requiredApprovals() === 1 ? 'een andere publicatiemedewerker' : $this->batch->requiredApprovals().' andere publicatiemedewerkers').' goed.'
+                    ? 'Controleer de uitslagen hieronder en dien de batch in. Daarna keurt '.($this->batch->requiredApprovals() === 1 ? 'iemand anders' : $this->batch->requiredApprovals().' anderen').' goed, met een eigen account.'
                     : 'Zodra scorecontrole uitslagen definitief maakt, komen ze in deze batch.',
                 'tone' => 'info',
             ],
             BatchStatus::PendingApproval => [
                 'title' => "Nog {$remaining} ".($remaining === 1 ? 'goedkeuring' : 'goedkeuringen').' nodig',
                 'text' => match (true) {
-                    $submittedByMe => 'Je hebt deze batch zelf ingediend; twee collega\'s van Publicatie moeten goedkeuren.',
-                    $approvedByMe => 'Je hebt al goedgekeurd; nog een andere collega van Publicatie moet goedkeuren.',
+                    $submittedByMe => 'Je hebt deze batch zelf ingediend. Iemand anders keurt goed, met een eigen account.',
+                    $approvedByMe => 'Je hebt al goedgekeurd; nog iemand anders moet goedkeuren.',
                     $isPublisher => 'Jij kunt goedkeuren: controleer naam, provincie, cijfer en weergave van iedere uitslag.',
-                    default => 'Twee publicatiemedewerkers keuren goed, de indiener nooit zelf.',
+                    default => 'Iemand anders dan de indiener keurt goed.',
                 },
                 'tone' => 'waarschuwing',
             ],

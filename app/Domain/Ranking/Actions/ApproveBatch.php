@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Harde regel: publicatie vereist twee verschillende goedkeurders; de indiener keurt nooit zelf.
+ * Harde regel: de indiener keurt nooit zelf; het aantal goedkeurders is een editie-instelling. Goedkeuren
+ * mag de rol Publicatie of een beheerder (die kan zichzelf die rol toch geven; 2026: alleen Bennie en Gill).
  */
 final class ApproveBatch
 {
@@ -20,8 +21,8 @@ final class ApproveBatch
 
     public function __invoke(PublicationBatch $batch, User $approver): PublicationBatch
     {
-        if (! $approver->hasRole(StaffRole::Publisher->value)) {
-            throw new LogicException('Alleen de rol Publicatie mag goedkeuren.');
+        if (! $approver->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value])) {
+            throw new LogicException('Alleen de rol Publicatie of een beheerder mag goedkeuren.');
         }
 
         return DB::transaction(function () use ($batch, $approver): PublicationBatch {
