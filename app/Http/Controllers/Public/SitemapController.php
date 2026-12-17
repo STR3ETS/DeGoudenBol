@@ -30,6 +30,7 @@ class SitemapController extends Controller
                 ['loc' => route('bakkers-academie'), 'priority' => '0.5', 'changefreq' => 'monthly'],
                 ['loc' => route('pers'), 'priority' => '0.6', 'changefreq' => 'weekly'],
                 ['loc' => route('blog'), 'priority' => '0.7', 'changefreq' => 'daily'],
+                ['loc' => route('oliebollen-kopen'), 'priority' => '0.8', 'changefreq' => 'weekly'],
                 ['loc' => route('faq'), 'priority' => '0.5', 'changefreq' => 'monthly'],
                 ['loc' => route('over'), 'priority' => '0.5', 'changefreq' => 'yearly'],
                 ['loc' => route('aanmelden'), 'priority' => '0.7', 'changefreq' => 'weekly'],

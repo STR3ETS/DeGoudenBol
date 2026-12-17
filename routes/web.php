@@ -87,6 +87,9 @@ Route::get('/editie/{edition}', [EditionArchiveController::class, 'show'])->name
 Route::get('/nieuws/{post}', [NewsController::class, 'show'])->name('nieuws.toon');
 Route::get('/blog', [ContentController::class, 'index'])->name('blog');
 Route::get('/blog/{slug}', [ContentController::class, 'artikel'])->where('slug', '[a-z0-9-]+')->name('blog.toon');
+// Eén pagina per breed zoekwoord: /oliebollen-kopen voor alle steden, de homepage voor "beste oliebollen".
+Route::get('/oliebollen-kopen', [ContentController::class, 'kopen'])->name('oliebollen-kopen');
+Route::redirect('/beste-oliebollen', '/', 301);
 Route::get('/winnaars', [VoucherController::class, 'winners'])->name('winnaars');
 
 // Oude adressen van vóór de site-import blijven werken.
