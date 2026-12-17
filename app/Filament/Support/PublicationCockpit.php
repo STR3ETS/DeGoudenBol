@@ -102,7 +102,7 @@ final class PublicationCockpit
         $batch = $this->batch;
         $isPublisher = $this->user?->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value]) ?? false;
         $remaining = max(0, $this->batch->requiredApprovals() - $this->approvals()->count());
-        $submittedByMe = $this->user !== null && (int) $batch->submitted_by === (int) $this->user->getKey();
+        $submittedByMe = $this->user !== null && (int) $batch->submitted_by === (int) $this->user->getKey() && ! $this->user->publishes_alone;
         $approvedByMe = $this->approvals()->contains('is_me', true);
 
         return match ($batch->status) {

@@ -104,11 +104,11 @@ class CorrectionCaseResource extends Resource
                 Action::make('approve')->label('Goedkeuren')->icon(Heroicon::OutlinedCheckBadge)->color('success')
                     ->requiresConfirmation()
                     ->modalDescription('Bij de tweede goedkeuring wordt de uitslag opnieuw berekend en in de eerstvolgende batch gezet.')
-                    ->visible(fn (CorrectionCase $record) => $record->status === CorrectionCaseStatus::PendingApproval && (int) $record->submitted_by !== (int) auth()->id() && (auth()->user()?->hasRole(StaffRole::Publisher->value) ?? false))
+                    ->visible(fn (CorrectionCase $record) => $record->status === CorrectionCaseStatus::PendingApproval && ((int) $record->submitted_by !== (int) auth()->id() || (bool) auth()->user()?->publishes_alone) && (auth()->user()?->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value]) ?? false))
                     ->action(fn (CorrectionCase $record, ApproveCorrectionCase $approve) => self::run(fn () => $approve($record, auth()->user()), 'Goedkeuring vastgelegd')),
                 Action::make('reject')->label('Afwijzen')->icon(Heroicon::OutlinedXMark)->color('gray')
                     ->requiresConfirmation()
-                    ->visible(fn (CorrectionCase $record) => $record->status === CorrectionCaseStatus::PendingApproval && (auth()->user()?->hasRole(StaffRole::Publisher->value) ?? false))
+                    ->visible(fn (CorrectionCase $record) => $record->status === CorrectionCaseStatus::PendingApproval && (auth()->user()?->hasAnyRole([StaffRole::Publisher->value, StaffRole::Admin->value]) ?? false))
                     ->action(fn (CorrectionCase $record, ApproveCorrectionCase $approve) => self::run(fn () => $approve($record, auth()->user(), approve: false), 'Dossier afgewezen')),
             ]);
     }

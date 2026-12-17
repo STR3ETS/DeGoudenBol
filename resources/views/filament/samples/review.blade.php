@@ -113,7 +113,7 @@
                                     @if ($canReview && ! $result?->isFinal())
                                         <td class="py-3 text-right whitespace-nowrap">
                                             @if ($pending)
-                                                @if ($pending->requested_by !== (int) auth()->id())
+                                                @if ($pending->requested_by !== (int) auth()->id() || auth()->user()?->publishes_alone)
                                                     <button type="button" class="dgb-link" wire:click="mountAction('approveCorrection', { correction: {{ $pending->getKey() }} })">Goedkeuren</button>
                                                     <button type="button" class="dgb-link !text-gedempt" wire:click="mountAction('rejectCorrection', { correction: {{ $pending->getKey() }} })">Afwijzen</button>
                                                 @else

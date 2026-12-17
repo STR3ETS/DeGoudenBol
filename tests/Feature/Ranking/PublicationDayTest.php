@@ -7,6 +7,7 @@ use App\Domain\Participants\Actions\RegisterEntry;
 use App\Domain\Participants\Enums\EntryStatus;
 use App\Domain\Participants\Models\Entry;
 use App\Domain\Platform\Enums\StaffRole;
+use App\Domain\Platform\Models\AuditLog;
 use App\Domain\Ranking\Actions\ApproveBatch;
 use App\Domain\Ranking\Actions\FreezeEdition;
 use App\Domain\Ranking\Actions\SubmitBatch;
@@ -201,6 +202,36 @@ class PublicationDayTest extends TestCase
         app(ApproveBatch::class)($batch->refresh(), $bennie);
 
         $this->assertSame(BatchStatus::Approved, $batch->refresh()->status);
+    }
+
+    #[Test]
+    public function only_an_account_that_may_publish_alone_approves_its_own_submission(): void
+    {
+        $this->edition->forceFill(['settings' => $this->edition->settings->with(['publication_approvals' => 1])])->save();
+
+        $alone = User::factory()->create(['publishes_alone' => true]);
+        $alone->assignRole(StaffRole::Admin->value);
+
+        $batch = $this->approvedBatch([$this->first->getKey() => 7.5]);
+        $batch->forceFill(['status' => BatchStatus::Draft])->save();
+
+        // Een gewone indiener keurt nooit zelf goed.
+        app(SubmitBatch::class)($batch, $this->publisher);
+
+        try {
+            app(ApproveBatch::class)($batch->refresh(), $this->publisher);
+            $this->fail('De indiener keurde zijn eigen publicatie goed.');
+        } catch (LogicException $exception) {
+            $this->assertStringContainsString('eigen batch', $exception->getMessage());
+        }
+
+        // Met "Mag alleen publiceren" kan het wel, en de auditregel zegt dat.
+        $batch->forceFill(['status' => BatchStatus::Draft, 'submitted_by' => null])->save();
+        app(SubmitBatch::class)($batch->refresh(), $alone);
+        app(ApproveBatch::class)($batch->refresh(), $alone);
+
+        $this->assertSame(BatchStatus::Approved, $batch->refresh()->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'publication_batch.approved')->latest('id')->firstOrFail()->payload['own_submission']);
     }
 
     #[Test]

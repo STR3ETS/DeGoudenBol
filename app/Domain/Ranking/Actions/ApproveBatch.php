@@ -14,6 +14,7 @@ use LogicException;
 /**
  * Harde regel: de indiener keurt nooit zelf; het aantal goedkeurders is een editie-instelling. Goedkeuren
  * mag de rol Publicatie of een beheerder (die kan zichzelf die rol toch geven; 2026: alleen Bennie en Gill).
+ * Uitzondering: een medewerker met "Mag alleen publiceren" keurt zijn eigen indiening goed (Eazyonline, 17 dec 2026).
  */
 final class ApproveBatch
 {
@@ -32,7 +33,7 @@ final class ApproveBatch
                 throw new LogicException('Deze batch wacht niet op goedkeuring.');
             }
 
-            if ((int) $batch->submitted_by === (int) $approver->getKey()) {
+            if ((int) $batch->submitted_by === (int) $approver->getKey() && ! $approver->publishes_alone) {
                 throw new LogicException('De indiener mag zijn eigen batch niet goedkeuren.');
             }
 
@@ -48,7 +49,7 @@ final class ApproveBatch
                 $batch->forceFill(['status' => BatchStatus::Approved])->save();
             }
 
-            $this->audit->record('publication_batch.approved', $batch, ['approvals' => $count], $approver);
+            $this->audit->record('publication_batch.approved', $batch, ['approvals' => $count, 'own_submission' => (int) $batch->submitted_by === (int) $approver->getKey()], $approver);
 
             $batch = $batch->refresh();
 

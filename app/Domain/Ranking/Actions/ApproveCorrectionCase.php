@@ -43,7 +43,7 @@ final class ApproveCorrectionCase
             throw new LogicException('Dit dossier is al afgehandeld.');
         }
 
-        if ((int) $case->submitted_by === (int) $approver->getKey()) {
+        if ((int) $case->submitted_by === (int) $approver->getKey() && ! $approver->publishes_alone) {
             throw new LogicException('De indiener mag zijn eigen dossier niet goedkeuren.');
         }
 

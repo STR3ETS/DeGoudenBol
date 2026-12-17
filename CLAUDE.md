@@ -21,7 +21,7 @@ Bronnen in de projectroot: `De_Gouden_Bol_Technische_briefing_platform.pdf` (lei
 ## Onwrikbare regels
 
 - Het panel ziet alleen testnummers. De koppeling naar een deelnemer bestaat uitsluitend in de versleutelde kluis (eigen connectie, eigen sleutel); elke inzage wordt gelogd.
-- Publicatie vereist goedkeuring door iemand anders dan de indiener; de indiener keurt nooit zelf. Het aantal goedkeurders is een editie-instelling (standaard twee; 2026: één, omdat alleen Bennie en Gill in het systeem werken).
+- Publicatie vereist goedkeuring door iemand anders dan de indiener; de indiener keurt nooit zelf. Het aantal goedkeurders is een editie-instelling (standaard twee; 2026: één, omdat alleen Bennie en Gill in het systeem werken). Uitzondering (Eazyonline, 17 dec 2026): een medewerker met "Mag alleen publiceren" (`users.publishes_alone`) keurt zijn eigen indiening zelf goed; de auditregel legt dat vast.
 - Betaalstatus, sponsoring en socialmedia-gegevens bestaan niet in het rankingdomein.
 - De rangberekening is een pure, geversioneerde functie met eigen tests; iedere publicatie bewaart een snapshot.
 - Scorekaarten zijn na indienen onveranderlijk; correcties zijn aparte, goedgekeurde records.

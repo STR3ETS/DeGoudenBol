@@ -557,7 +557,7 @@ final class WorkQueue
 
         $count = ScoreCorrection::query()
             ->where('status', CorrectionStatus::Pending)
-            ->where('requested_by', '!=', $this->user->getKey())
+            ->when(! $this->user->publishes_alone, fn ($query) => $query->where('requested_by', '!=', $this->user->getKey()))
             ->count();
 
         if ($count === 0) {
@@ -595,7 +595,7 @@ final class WorkQueue
             return [];
         }
 
-        $mine = $batch->submitted_by === $this->user->getKey()
+        $mine = ($batch->submitted_by === $this->user->getKey() && ! $this->user->publishes_alone)
             || $batch->approvals()->where('user_id', $this->user->getKey())->exists();
 
         [$action, $tone] = match ($batch->status) {
@@ -652,7 +652,7 @@ final class WorkQueue
 
         $count = CorrectionCase::query()
             ->where('status', CorrectionCaseStatus::PendingApproval)
-            ->where('submitted_by', '!=', $this->user->getKey())
+            ->when(! $this->user->publishes_alone, fn ($query) => $query->where('submitted_by', '!=', $this->user->getKey()))
             ->count();
 
         if ($count === 0) {

@@ -20,7 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * Medewerkersaccount (organisatie). Deelnemers en sponsoren krijgen een eigen model in hun domein.
  */
-#[Fillable(['name', 'email', 'password', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'is_active', 'publishes_alone'])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
@@ -30,6 +30,13 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     use HasRoles {
         assignRole as protected assignRoleWithoutGuard;
     }
+
+    /**
+     * Standaard keurt niemand zijn eigen indiening goed.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['publishes_alone' => false];
 
     /**
      * Get the attributes that should be cast.
@@ -42,6 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'publishes_alone' => 'boolean',
             'last_login_at' => 'datetime',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',

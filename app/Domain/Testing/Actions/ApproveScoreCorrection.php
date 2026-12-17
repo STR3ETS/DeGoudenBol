@@ -24,7 +24,7 @@ final class ApproveScoreCorrection
             throw new LogicException('Deze correctie is al afgehandeld.');
         }
 
-        if ($correction->requested_by === (int) $approver->getKey()) {
+        if ($correction->requested_by === (int) $approver->getKey() && ! $approver->publishes_alone) {
             throw new LogicException('De aanvrager mag zijn eigen correctie niet goedkeuren.');
         }
 

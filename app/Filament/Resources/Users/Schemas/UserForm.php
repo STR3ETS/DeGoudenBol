@@ -42,6 +42,11 @@ class UserForm
                             ->label('Actief')
                             ->default(true)
                             ->inline(false),
+                        Toggle::make('publishes_alone')
+                            ->label('Mag alleen publiceren')
+                            ->helperText('Keurt zijn eigen publicatie, correctiedossier en scorecorrectie zelf goed, zonder tweede persoon.')
+                            ->default(false)
+                            ->inline(false),
                     ]),
                 Section::make('Rollen')
                     ->description('Een panellid is nooit ook ontvangst/registratie of publicatie (blind protocol).')

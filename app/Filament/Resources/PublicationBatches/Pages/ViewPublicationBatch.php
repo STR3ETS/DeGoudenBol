@@ -78,7 +78,7 @@ class ViewPublicationBatch extends ViewRecord
 
         return $this->isPublisher()
             && $batch->status === BatchStatus::PendingApproval
-            && (int) $batch->submitted_by !== $userId
+            && ((int) $batch->submitted_by !== $userId || (bool) auth()->user()?->publishes_alone)
             && ! $batch->approvals()->where('user_id', $userId)->exists();
     }
 
