@@ -28,7 +28,11 @@ Een bakker hoort bij de provincie waar zijn kraam staat, niet bij zijn woon- of 
 
 ## Kan ik alle ingevulde keuringen in één keer definitief maken?
 
-Ja. Staan er keuringen helemaal ingevuld (alle acht cijfers), dan verschijnt op het scherm Keuring links boven de lijst de knop "Alles definitief maken". Die legt alle complete keuringen van krentenbol en naturel vast. Er wordt niets gemaild; dat doe je daarna per bakker bij E-mail. Half ingevulde keuringen blijven staan. Zijn het er veel, dan stopt hij na ongeveer twintig seconden en zegt hij hoeveel er nog te gaan zijn: klik dan nog een keer.
+Ja. Staan er keuringen helemaal ingevuld (alle acht cijfers), dan verschijnt op het scherm Keuring links boven de lijst de knop "Alles definitief maken". Die legt alle complete keuringen van krentenbol en naturel vast. Er wordt niets gemaild. Half ingevulde keuringen blijven staan. Zijn het er veel, dan stopt hij na ongeveer twintig seconden en zegt hij hoeveel er nog te gaan zijn: klik dan nog een keer.
+
+## Kan ik alle rapporten in één keer naar de bakkers mailen?
+
+Ja. Staan er definitieve rapporten klaar die nog niet gemaild zijn, dan verschijnt op het scherm Keuring links boven de lijst de knop "Alle rapporten mailen". Controleer de rapporten eerst (klik op een bakker, tab Rapport). Klik daarna op de knop: iedere bakker krijgt per rapport een mail met de link naar zijn rapport in het portaal. Heeft een bakker een krentenbol en een naturel, dan krijgt hij twee mails. Een gemaild rapport kun je niet terughalen. Zijn het er veel, dan stopt hij na ongeveer twintig seconden en zegt hij hoeveel er nog te gaan zijn: klik dan nog een keer. Per bakker mailen kan ook nog, bij E-mail.
 
 ## Hoe keur ik de naturel oliebol van een bakker?
 

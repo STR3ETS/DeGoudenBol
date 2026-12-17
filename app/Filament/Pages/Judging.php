@@ -403,6 +403,31 @@ class Judging extends Page
             ->values();
     }
 
+    /**
+     * Rapporten van krentenbol en naturel waarvan de uitslag definitief is, maar die nog niet naar de
+     * bakker zijn gemaild (Bennie, 17 dec 2026: "na controle 1 druk op de knop om alles door te sturen").
+     *
+     * @return Collection<int, ConfidentialReport>
+     */
+    #[Computed]
+    public function unsentReports(): Collection
+    {
+        $edition = Edition::current();
+
+        if ($edition === null || ! $this->mayViewReports()) {
+            return collect();
+        }
+
+        return ConfidentialReport::query()
+            ->open()
+            ->whereIn('round', [SampleRound::Provincial->value, SampleRound::Plain->value])
+            ->whereHas('entry', fn ($query) => $query->where('edition_id', $edition->getKey()))
+            ->with('entry')
+            ->get()
+            ->filter(fn (ConfidentialReport $report): bool => $report->isPlain() ? $report->result_snapshot !== null : $report->entry->linked_at !== null)
+            ->values();
+    }
+
     #[Computed]
     public function current(): ?Entry
     {
@@ -825,8 +850,53 @@ class Judging extends Page
 
         Notification::make()
             ->title($done === 1 ? '1 keuring is definitief.' : "{$done} keuringen zijn definitief.")
-            ->body($body !== '' ? $body : 'Er wordt niets gemaild; dat doe je per bakker bij E-mail.')
+            ->body($body !== '' ? $body : 'Er wordt niets gemaild. Rapporten mail je daarna met "Alle rapporten mailen".')
             ->{$failed === [] ? 'success' : 'warning'}()
+            ->persistent()
+            ->send();
+    }
+
+    /**
+     * Mailt alle definitieve rapporten die nog niet verstuurd zijn: per rapport één mail naar de eigenaren
+     * van de bakker, net als "Mail het rapport" per bakker. Wat niet binnen de tijd past, volgt bij een
+     * volgende klik.
+     */
+    public function mailAllReports(PublishPersonalReport $publish): void
+    {
+        if (! $this->mayViewReports()) {
+            return;
+        }
+
+        $started = microtime(true);
+        $done = 0;
+        $failed = [];
+
+        foreach ($this->unsentReports() as $report) {
+            if (microtime(true) - $started > self::BULK_SECONDS) {
+                break;
+            }
+
+            try {
+                $publish($report, auth()->user());
+                $done++;
+            } catch (Throwable $exception) {
+                $failed[] = self::code($report->entry).($report->isPlain() ? ' (naturel)' : '').': '.$exception->getMessage();
+            }
+        }
+
+        $this->forgetSelection();
+        unset($this->rows, $this->unsentReports);
+
+        $left = $this->unsentReports()->count() - count($failed);
+        $body = collect([
+            $left > 0 ? "Nog {$left} te gaan: klik nog een keer op \"Alle rapporten mailen\"." : null,
+            $failed !== [] ? 'Niet gelukt: '.implode('; ', $failed) : null,
+        ])->filter()->implode(' ');
+
+        Notification::make()
+            ->title($done === 1 ? '1 rapport is naar de bakker gemaild.' : "{$done} rapporten zijn naar de bakkers gemaild.")
+            ->body($body !== '' ? $body : null)
+            ->{$failed === [] && $left === 0 ? 'success' : 'warning'}()
             ->persistent()
             ->send();
     }

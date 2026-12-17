@@ -100,6 +100,34 @@ class JudgingRankingRoundsTest extends TestCase
     }
 
     #[Test]
+    public function every_final_report_is_mailed_in_one_click_after_checking(): void
+    {
+        Notification::fake();
+
+        $screen = Livewire::actingAs($this->operator)->test(Judging::class);
+
+        $this->judge($screen, $this->first, 20);
+        $this->judge($screen, $this->first, 18, 'naturel');
+        $this->judge($screen, $this->second, 16);
+        $screen->call('select', $this->second->ulid)->set("cards.{$this->juror}.scores.geur", '');
+        $screen->call('finalizeAll');
+
+        // Alleen de definitieve rapporten: krentenbol en naturel van de eerste bakker.
+        $screen->assertSee('Alle rapporten mailen')
+            ->call('mailAllReports')
+            ->assertNotified('2 rapporten zijn naar de bakkers gemaild.');
+
+        $this->assertSame(2, ConfidentialReport::query()->whereNotNull('published_at')->count());
+        Notification::assertSentTo($this->first->company->owners(), ReportAvailableNotification::class, fn (ReportAvailableNotification $mail): bool => $mail->round === SampleRound::Plain);
+        Notification::assertSentTo($this->first->company->owners(), ReportAvailableNotification::class, fn (ReportAvailableNotification $mail): bool => $mail->round === SampleRound::Provincial);
+        Notification::assertNotSentTo($this->second->company->owners(), ReportAvailableNotification::class);
+
+        // Opnieuw klikken mailt niemand twee keer.
+        $screen->assertDontSee('Alle rapporten mailen')->call('mailAllReports');
+        Notification::assertSentTimes(ReportAvailableNotification::class, 2);
+    }
+
+    #[Test]
     public function a_wrong_province_is_corrected_until_the_result_is_submitted(): void
     {
         $drenthe = Province::query()->where('slug', 'drenthe')->firstOrFail();

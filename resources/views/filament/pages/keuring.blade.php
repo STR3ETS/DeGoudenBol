@@ -29,6 +29,7 @@
         default => 'Oliebollen zijn binnen',
     };
     $klaar = $this->readyDrafts()->count();
+    $teMailen = $this->unsentReports()->count();
     $uitkomst = $ranksOnly ? $this->roundOutcome() : null;
     $beslis = $entry ? $this->tieBreak() : null;
     $criteria = $this->criteria();
@@ -82,6 +83,14 @@
                         <p class="text-[0.8rem] text-espresso"><strong>{{ $klaar }} {{ $klaar === 1 ? 'keuring is' : 'keuringen zijn' }} helemaal ingevuld</strong> maar nog niet definitief.</p>
                         <button type="button" class="dgb-chip dgb-chip--goud self-start" wire:click="finalizeAll" wire:confirm="Alle {{ $klaar }} ingevulde keuringen (krentenbol en naturel) definitief maken? Daarna kun je die cijfers niet meer aanpassen. Er wordt niets gemaild." wire:loading.attr="disabled">Alles definitief maken</button>
                         <p wire:loading wire:target="finalizeAll" class="text-[0.75rem] text-gedempt">Bezig… dit kan even duren.</p>
+                    </div>
+                @endif
+
+                @if ($teMailen > 0)
+                    <div class="flex flex-col gap-2 rounded-2xl bg-status-info-bg p-3">
+                        <p class="text-[0.8rem] text-espresso"><strong>{{ $teMailen }} {{ $teMailen === 1 ? 'rapport is' : 'rapporten zijn' }} klaar</strong> maar nog niet naar de bakker gemaild.</p>
+                        <button type="button" class="dgb-chip dgb-chip--goud self-start" wire:click="mailAllReports" wire:confirm="Alle {{ $teMailen }} rapporten (krentenbol en naturel) naar de bakkers mailen? Heb je ze gecontroleerd? Een gemaild rapport kun je niet terughalen." wire:loading.attr="disabled">Alle rapporten mailen</button>
+                        <p wire:loading wire:target="mailAllReports" class="text-[0.75rem] text-gedempt">Bezig… dit kan even duren.</p>
                     </div>
                 @endif
 
